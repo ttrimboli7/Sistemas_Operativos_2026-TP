@@ -1,0 +1,25 @@
+#include <../include/configStorage.h>
+
+t_storage_config *crear_config(const char *ruta) {
+  t_config *cfg = config_create((char *)ruta);
+  t_storage_config *config = malloc(sizeof(t_storage_config));
+
+  config->puerto_escucha = config_get_int_value(cfg, "PUERTO_ESCUCHA");
+  config->log_level = strdup(config_get_string_value(cfg, "LOG_LEVEL"));
+  config->path_storage = strdup(config_get_string_value(cfg, "PATH_STORAGE"));
+  config->cant_bloques = config_get_int_value(cfg, "CANT_BLOQUES");
+  config->tam_bloque = config_get_int_value(cfg, "TAM_BLOQUE");
+  config->bloques_directorio = config_get_int_value(cfg, "BLOQUES_DIRECTORIO");
+  config->retardo_acceso_bloque =
+      config_get_int_value(cfg, "RETARDO_ACCESO_BLOQUE");
+  config->retardo_commit = config_get_int_value(cfg, "RETARDO_COMMIT");
+
+  config_destroy(cfg);
+  return config;
+}
+
+void destruir_config(t_storage_config *config) {
+  free(config->log_level);
+  free(config->path_storage);
+  free(config);
+}

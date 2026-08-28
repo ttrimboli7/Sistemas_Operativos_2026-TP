@@ -2,6 +2,7 @@
 #define UTILS_SOCKETS_H_
 
 // Bibliotecas de Commons
+#include "codOperacion.h"
 #include <commons/log.h>
 
 typedef struct buffer {
@@ -10,7 +11,7 @@ typedef struct buffer {
 } t_buffer;
 
 typedef struct paquete {
-  int operacion; // t_operacion luego, cuando se definan los protocolos
+  cod_operacion operacion;
   t_buffer *buffer;
 } t_paquete;
 
@@ -22,6 +23,7 @@ int recibir_operacion(int fd_cliente);
 void *recibir_buffer(int *size, int fd_cliente);
 t_paquete *recibir_paquete(int fd_conexion);
 void cargar_buffer(t_paquete *paquete, void *datos, int size);
+void eliminar_paquete(t_paquete *paquete);
 int enviar_paquete(t_paquete *paquete, int fd_cliente);
 t_paquete *crear_paquete(int operacion);
 
