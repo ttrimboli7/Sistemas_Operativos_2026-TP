@@ -8,7 +8,7 @@ int main(int argc, char *argv[]) {
 
   saludar("storage");
 
-  t_log *logger = log_create("storage.log", "STORAGE", true, LOG_LEVEL_INFO);
+  logger = log_create("storage.log", "STORAGE", true, LOG_LEVEL_INFO);
 
   int fd_servidor = iniciar_servidor("8080", logger);
 
@@ -23,6 +23,5 @@ int main(int argc, char *argv[]) {
     pthread_create(&th, NULL, atender_cliente_storage, args);
     pthread_detach(th);
   }
-
   return 0;
 }
