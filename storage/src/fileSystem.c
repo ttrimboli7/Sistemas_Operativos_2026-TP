@@ -126,3 +126,10 @@ void escribir_bloques(void *data, int data_size, int *bloques,
     bytes_escritos += bytes_a_escribir;
   }
 }
+
+void actualizar_fat(int *bloques, int cant_bloques) {
+  for (int i = 0; i < cant_bloques - 1; i++) {
+    fs.fat[bloques[i]] = bloques[i + 1];
+  }
+  fs.fat[bloques[cant_bloques - 1]] = 0x0FFFFFFF;
+}
