@@ -16,6 +16,10 @@ void iniciar_filesystem(t_storage_config *config) {
 void formatear_volumen(char *ruta, t_storage_config *config) {
   fs.volumen = fopen(ruta, "wb");
 
+  void *bloque_cero = calloc(1, config->tam_bloque);
+  fwrite(bloque_cero, 1, config->tam_bloque, fs.volumen);
+  free(bloque_cero);
+
   t_superbloque superbloque;
   strcpy(superbloque.firma, "FAT32_TRAIN");
   superbloque.tam_bloque = config->tam_bloque;
@@ -24,14 +28,22 @@ void formatear_volumen(char *ruta, t_storage_config *config) {
   fwrite(&superbloque, sizeof(t_superbloque), 1, fs.volumen);
 
   uint32_t *fat = calloc(config->cant_bloques, sizeof(uint32_t));
-
   int bloques_reservados = 1 + config->bloques_directorio;
   for (int i = 0; i < bloques_reservados; i++) {
     fat[i] = 0x0FFFFFFE;
   }
-
   fwrite(fat, sizeof(uint32_t), config->cant_bloques, fs.volumen);
   free(fat);
+
+  int fat_bytes = config->cant_bloques * sizeof(uint32_t);
+  int bloques_fat = (fat_bytes + config->tam_bloque - 1) / config->tam_bloque;
+  int bytes_total_fat = bloques_fat * config->tam_bloque;
+  if (bytes_total_fat > fat_bytes) {
+    int padding = bytes_total_fat - fat_bytes;
+    void *ceros = calloc(1, padding);
+    fwrite(ceros, 1, padding, fs.volumen);
+    free(ceros);
+  }
 
   int cant_entradas = (config->bloques_directorio * config->tam_bloque) /
                       sizeof(t_entrada_directorio);
