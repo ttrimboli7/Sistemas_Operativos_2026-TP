@@ -73,3 +73,44 @@ void leer_volumen(char *ruta, t_storage_config *config) {
 
   fclose(f);
 }
+
+// int guardar_checkpoint(char *name, void *data, int data_size) {}
+
+int buscar_entrada_libre(t_storage_config *config) {
+  int cant_entradas = (config->bloques_directorio * config->tam_bloque) /
+                      sizeof(t_entrada_directorio);
+
+  for (int i = 0; i < cant_entradas; i++) {
+    if (fs.directorios[i].estado == 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+int *buscar_bloques_libres(int data_size, t_storage_config *config) {
+  int primer_bloque_datos = 1 + config->bloques_directorio;
+  int cant_bloques = (data_size + config->tam_bloque - 1) / config->tam_bloque;
+  int *bloques_encontrados = malloc(cant_bloques * sizeof(int));
+  if (!bloques_encontrados) {
+    return NULL;
+  }
+  int count = 0;
+
+  for (int i = primer_bloque_datos; i < config->cant_bloques; i++) {
+    if (fs.fat[i] == 0) {
+      bloques_encontrados[count] = i;
+      count++;
+      if (count == cant_bloques) {
+        break;
+      }
+    }
+  }
+
+  if (count < cant_bloques) {
+    free(bloques_encontrados);
+    return NULL;
+  }
+
+  return bloques_encontrados;
+}
