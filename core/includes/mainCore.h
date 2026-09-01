@@ -5,6 +5,6 @@
 #include "iniciarCore.h"
 #include "core_planificador.h"
 #include "core_placa.h"
-#include </home/utnso/tp-2026-2c-la-soneta/utils/includes/utils.h>
+#include <../../utils/...>
 
 #endif 
