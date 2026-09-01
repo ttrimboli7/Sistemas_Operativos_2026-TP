@@ -10,7 +10,8 @@ int main(int argc, char *argv[]) {
 
   t_storage_config *config = crear_config(argv[1]);
 
-  logger = log_create("storage.log", "STORAGE", true, config->log_level);
+  logger = log_create("storage.log", "STORAGE", true,
+                      log_level_from_string(config->log_level));
 
   iniciar_filesystem(config);
 
