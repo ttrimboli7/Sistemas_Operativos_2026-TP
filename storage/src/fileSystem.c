@@ -1,5 +1,5 @@
-#include "../include/fileSystem.h"
-#include "../include/globalStorage.h"
+#include "fileSystem.h"
+#include "globalStorage.h"
 
 void iniciar_filesystem(t_storage_config *config) {
   char *ruta = string_from_format("%s/volumen.bin", config->path_storage);

@@ -1,4 +1,4 @@
-#include <../include/configStorage.h>
+#include "configStorage.h"
 
 t_storage_config *crear_config(const char *ruta) {
   t_config *cfg = config_create((char *)ruta);

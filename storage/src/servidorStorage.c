@@ -1,4 +1,4 @@
-#include <../include/servidorStorage.h>
+#include "servidorStorage.h"
 
 void *atender_cliente_storage(void *arg) {
   t_hilo_args *args = (t_hilo_args *)arg;

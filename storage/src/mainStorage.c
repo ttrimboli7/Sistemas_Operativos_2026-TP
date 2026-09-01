@@ -1,4 +1,4 @@
-#include <../include/mainStorage.h>
+#include "mainStorage.h"
 
 int main(int argc, char *argv[]) {
   if (argc != 2) {

@@ -7,6 +7,8 @@ typedef enum {
   STORAGE_OK, // Confirmación de Storage a Planificador
 
   SAVE_CHECKPOINT,
+  OK,
+  ERROR,
 
 } cod_operacion;
 

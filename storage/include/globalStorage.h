@@ -13,8 +13,8 @@
 // ### BIBLIOTECAS INTERNAS ###
 #include "configStorage.h"
 #include "fileSystem.h"
-#include <../include/hello.h>
-#include <../include/sockets.h>
+#include <hello.h>
+#include <sockets.h>
 
 extern t_log *logger;
 extern t_filesystem fs;
