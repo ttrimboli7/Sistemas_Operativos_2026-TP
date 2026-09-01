@@ -1,5 +1,12 @@
 #include "servidorStorage.h"
 
+/**
+ * Función del hilo que atiende al Planificador.
+ * Recibe paquetes en un loop y procesa códigos de operación.
+ *
+ * @param arg  Puntero a t_hilo_args (fd + logger).
+ * @return     NULL al terminar.
+ */
 void *atender_cliente_storage(void *arg) {
   t_hilo_args *args = (t_hilo_args *)arg;
   int fd = args->fd;

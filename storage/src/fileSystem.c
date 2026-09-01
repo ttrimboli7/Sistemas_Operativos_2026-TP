@@ -1,6 +1,12 @@
 #include "fileSystem.h"
 #include "globalStorage.h"
 
+/**
+ * Inicializa el filesystem. Si volumen.bin no existe, lo formatea.
+ * Si existe, lo lee y carga en memoria.
+ *
+ * @param config  Configuración del Storage (path_storage, tam_bloque, etc.)
+ */
 void iniciar_filesystem(t_storage_config *config) {
   char *ruta = string_from_format("%s/volumen.bin", config->path_storage);
   fs.ruta_volumen = strdup(ruta);
@@ -13,6 +19,13 @@ void iniciar_filesystem(t_storage_config *config) {
   free(ruta);
 }
 
+/**
+ * Crea volumen.bin desde cero: superbloque, FAT y directorio vacíos.
+ * Padding de superbloque y FAT con ceros.
+ *
+ * @param ruta    Ruta completa de volumen.bin
+ * @param config  Configuración del Storage
+ */
 void formatear_volumen(char *ruta, t_storage_config *config) {
   fs.volumen = fopen(ruta, "wb");
 
@@ -54,6 +67,13 @@ void formatear_volumen(char *ruta, t_storage_config *config) {
   free(dir);
 }
 
+/**
+ * Lee volumen.bin y carga superbloque, FAT y directorio en memoria (fs).
+ * Verifica la firma "FAT32_TRAIN".
+ *
+ * @param ruta    Ruta completa de volumen.bin
+ * @param config  Configuración del Storage
+ */
 void leer_volumen(char *ruta, t_storage_config *config) {
   fs.volumen = fopen(ruta, "rb");
 
@@ -80,6 +100,11 @@ void leer_volumen(char *ruta, t_storage_config *config) {
         fs.volumen);
 }
 
+/**
+ * Busca la primera entrada libre en el directorio (estado == 0).
+ *
+ * @return  Índice de la entrada libre, o -1 si el directorio está lleno.
+ */
 int buscar_entrada_libre() {
   int cant_entradas =
       (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
@@ -93,6 +118,14 @@ int buscar_entrada_libre() {
   return -1;
 }
 
+/**
+ * Busca bloques libres en la FAT para almacenar datos.
+ *
+ * @param data_size  Tamaño en bytes del payload a guardar.
+ * @return           Array con los índices de los bloques libres, o NULL si no
+ * hay suficientes.
+ * @note             Caller debe hacer free() del array devuelto.
+ */
 int *buscar_bloques_libres(int data_size) {
   int primer_bloque_datos = 1 + fs.superbloque->bloques_directorio;
   int cant_bloques =
@@ -121,6 +154,14 @@ int *buscar_bloques_libres(int data_size) {
   return bloques_encontrados;
 }
 
+/**
+ * Escribe datos del checkpoint a los bloques correspondientes en volumen.bin.
+ *
+ * @param data         Puntero a los datos a escribir.
+ * @param data_size    Cantidad de bytes a escribir.
+ * @param bloques      Array con los índices de bloques asignados.
+ * @param cant_bloques Cantidad de bloques en el array.
+ */
 void escribir_bloques(void *data, int data_size, int *bloques,
                       int cant_bloques) {
   int bytes_escritos = 0;
@@ -139,6 +180,13 @@ void escribir_bloques(void *data, int data_size, int *bloques,
   }
 }
 
+/**
+ * Cadena los bloques en la FAT. Cada bloque apunta al siguiente;
+ * el último apunta a 0x0FFFFFFF (fin de cadena).
+ *
+ * @param bloques      Array con los índices de bloques.
+ * @param cant_bloques Cantidad de bloques.
+ */
 void actualizar_fat(int *bloques, int cant_bloques) {
   for (int i = 0; i < cant_bloques - 1; i++) {
     fs.fat[bloques[i]] = bloques[i + 1];
@@ -146,6 +194,14 @@ void actualizar_fat(int *bloques, int cant_bloques) {
   fs.fat[bloques[cant_bloques - 1]] = 0x0FFFFFFF;
 }
 
+/**
+ * Actualiza la entrada del directorio con los datos del checkpoint.
+ *
+ * @param entrada        Índice de la entrada en el directorio.
+ * @param nombre         Nombre del checkpoint.
+ * @param tamanio        Tamaño en bytes del checkpoint.
+ * @param bloque_inicial Primer bloque de datos.
+ */
 void actualizar_directorio(int entrada, char *nombre, int tamanio,
                            int bloque_inicial) {
   fs.directorios[entrada].estado = 1;
@@ -155,6 +211,9 @@ void actualizar_directorio(int entrada, char *nombre, int tamanio,
   fs.directorios[entrada].bloque_inicial = bloque_inicial;
 }
 
+/**
+ * Guarda la FAT completa de memoria a volumen.bin (después del superbloque).
+ */
 void guardar_fat_a_disco() {
   int offset = fs.superbloque->tam_bloque;
   fseek(fs.volumen, offset, SEEK_SET);
@@ -162,6 +221,10 @@ void guardar_fat_a_disco() {
   fflush(fs.volumen);
 }
 
+/**
+ * Guarda el directorio completo de memoria a volumen.bin
+ * (después del superbloque y la FAT).
+ */
 void guardar_directorio_a_disco() {
   int offset = fs.superbloque->tam_bloque +
                fs.superbloque->cant_bloques * sizeof(uint32_t);
@@ -174,6 +237,12 @@ void guardar_directorio_a_disco() {
   fflush(fs.volumen);
 }
 
+/**
+ * Busca un checkpoint por nombre en el directorio.
+ *
+ * @param name  Nombre del checkpoint a buscar.
+ * @return      Índice de la entrada si existe, o -1 si no existe.
+ */
 int buscar_checkpoint(char *name) {
   int cant_entradas =
       (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
@@ -187,6 +256,12 @@ int buscar_checkpoint(char *name) {
   return -1;
 }
 
+/**
+ * Libera todos los bloques de la cadena FAT de un checkpoint.
+ * Marca cada bloque como libre (valor 0 en FAT).
+ *
+ * @param entrada  Índice de la entrada del directorio.
+ */
 void liberar_bloques_checkpoint(int entrada) {
   uint32_t bloque_actual = fs.directorios[entrada].bloque_inicial;
   while (bloque_actual != 0x0FFFFFFF && bloque_actual != 0) {
@@ -196,11 +271,22 @@ void liberar_bloques_checkpoint(int entrada) {
   }
 }
 
+/**
+ * Guarda un checkpoint en el filesystem.
+ * Si ya existe, reemplaza el contenido (libera bloques viejos y asigna nuevos).
+ * Si no existe, crea una entrada nueva en el directorio.
+ *
+ * @param name      Nombre del checkpoint.
+ * @param data      Puntero a los datos del checkpoint.
+ * @param data_size Tamaño en bytes.
+ * @return          0 si salió bien, -1 si falló (directorio lleno o sin
+ * espacio).
+ */
 int guardar_checkpoint(char *name, void *data, int data_size) {
   int entrada;
-  int entrada_existente = buscar_checkpoint(name); // DEFINIR DESPUES
+  int entrada_existente = buscar_checkpoint(name);
   if (entrada_existente != -1) {
-    liberar_bloques_checkpoint(entrada_existente); // DEFINIR DESPUES
+    liberar_bloques_checkpoint(entrada_existente);
     entrada = entrada_existente;
   } else {
     entrada = buscar_entrada_libre();

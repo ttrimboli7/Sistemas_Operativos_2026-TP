@@ -1,5 +1,11 @@
 #include "configStorage.h"
 
+/**
+ * Lee un archivo de configuración y devuelve un struct con todos los campos.
+ *
+ * @param ruta  Ruta al archivo .config.
+ * @return      Puntero al struct de configuración (heap), o NULL si falla.
+ */
 t_storage_config *crear_config(const char *ruta) {
   t_config *cfg = config_create((char *)ruta);
   t_storage_config *config = malloc(sizeof(t_storage_config));
@@ -18,6 +24,11 @@ t_storage_config *crear_config(const char *ruta) {
   return config;
 }
 
+/**
+ * Libera la memoria del struct de configuración.
+ *
+ * @param config  Puntero al struct a liberar.
+ */
 void destruir_config(t_storage_config *config) {
   free(config->log_level);
   free(config->path_storage);

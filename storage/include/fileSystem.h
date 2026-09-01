@@ -39,6 +39,8 @@ void actualizar_directorio(int entrada, char *nombre, int tamanio,
                            int bloque_inicial);
 void guardar_fat_a_disco();
 void guardar_directorio_a_disco();
+int buscar_checkpoint(char *name);
+void liberar_bloques_checkpoint(int entrada);
 int guardar_checkpoint(char *name, void *data, int data_size);
 
 #endif
