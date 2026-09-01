@@ -174,8 +174,37 @@ void guardar_directorio_a_disco() {
   fflush(fs.volumen);
 }
 
+int buscar_checkpoint(char *name) {
+  int cant_entradas =
+      (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
+      sizeof(t_entrada_directorio);
+  for (int i = 0; i < cant_entradas; i++) {
+    if (fs.directorios[i].estado == 1 &&
+        strcmp(fs.directorios[i].nombre, name) == 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+void liberar_bloques_checkpoint(int entrada) {
+  uint32_t bloque_actual = fs.directorios[entrada].bloque_inicial;
+  while (bloque_actual != 0x0FFFFFFF && bloque_actual != 0) {
+    uint32_t siguiente_bloque = fs.fat[bloque_actual];
+    fs.fat[bloque_actual] = 0;
+    bloque_actual = siguiente_bloque;
+  }
+}
+
 int guardar_checkpoint(char *name, void *data, int data_size) {
-  int entrada = buscar_entrada_libre();
+  int entrada;
+  int entrada_existente = buscar_checkpoint(name); // DEFINIR DESPUES
+  if (entrada_existente != -1) {
+    liberar_bloques_checkpoint(entrada_existente); // DEFINIR DESPUES
+    entrada = entrada_existente;
+  } else {
+    entrada = buscar_entrada_libre();
+  }
   if (entrada == -1) {
     error_show("Directorio lleno");
     return -1;
