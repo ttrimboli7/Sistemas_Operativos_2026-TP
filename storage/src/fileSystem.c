@@ -133,3 +133,31 @@ void actualizar_fat(int *bloques, int cant_bloques) {
   }
   fs.fat[bloques[cant_bloques - 1]] = 0x0FFFFFFF;
 }
+
+void actualizar_directorio(int entrada, char *nombre, int tamanio,
+                           int bloque_inicial) {
+  fs.directorios[entrada].estado = 1;
+  strncpy(fs.directorios[entrada].nombre, nombre, 22);
+  fs.directorios[entrada].nombre[22] = '\0';
+  fs.directorios[entrada].tamanio = tamanio;
+  fs.directorios[entrada].bloque_inicial = bloque_inicial;
+}
+
+void guardar_fat_a_disco() {
+  int offset = fs.superbloque->tam_bloque;
+  fseek(fs.volumen, offset, SEEK_SET);
+  fwrite(fs.fat, sizeof(uint32_t), fs.superbloque->cant_bloques, fs.volumen);
+  fflush(fs.volumen);
+}
+
+void guardar_directorio_a_disco() {
+  int offset = fs.superbloque->tam_bloque +
+               fs.superbloque->cant_bloques * sizeof(uint32_t);
+  int cant_entradas =
+      (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
+      sizeof(t_entrada_directorio);
+  fseek(fs.volumen, offset, SEEK_SET);
+  fwrite(fs.directorios, sizeof(t_entrada_directorio), cant_entradas,
+         fs.volumen);
+  fflush(fs.volumen);
+}
