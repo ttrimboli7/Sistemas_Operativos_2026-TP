@@ -5,26 +5,23 @@ void iniciar_filesystem(t_storage_config *config) {
   char *ruta = string_from_format("%s/volumen.bin", config->path_storage);
   fs.ruta_volumen = strdup(ruta);
 
-  FILE *f = fopen(ruta, "rb");
-  if (f) {
-    fclose(f);
-  } else {
+  fs.volumen = fopen(ruta, "rb");
+  if (!(fs.volumen)) {
     formatear_volumen(ruta, config);
   }
-
   leer_volumen(ruta, config);
   free(ruta);
 }
 
 void formatear_volumen(char *ruta, t_storage_config *config) {
-  FILE *f = fopen(ruta, "wb");
+  fs.volumen = fopen(ruta, "wb");
 
   t_superbloque superbloque;
   strcpy(superbloque.firma, "FAT32_TRAIN");
   superbloque.tam_bloque = config->tam_bloque;
   superbloque.cant_bloques = config->cant_bloques;
   superbloque.bloques_directorio = config->bloques_directorio;
-  fwrite(&superbloque, sizeof(t_superbloque), 1, f);
+  fwrite(&superbloque, sizeof(t_superbloque), 1, fs.volumen);
 
   uint32_t *fat = calloc(config->cant_bloques, sizeof(uint32_t));
 
@@ -33,7 +30,7 @@ void formatear_volumen(char *ruta, t_storage_config *config) {
     fat[i] = 0x0FFFFFFE;
   }
 
-  fwrite(fat, sizeof(uint32_t), config->cant_bloques, f);
+  fwrite(fat, sizeof(uint32_t), config->cant_bloques, fs.volumen);
   free(fat);
 
   int cant_entradas = (config->bloques_directorio * config->tam_bloque) /
@@ -41,37 +38,34 @@ void formatear_volumen(char *ruta, t_storage_config *config) {
   t_entrada_directorio *dir =
       calloc(cant_entradas, sizeof(t_entrada_directorio));
 
-  fwrite(dir, sizeof(t_entrada_directorio), cant_entradas, f);
+  fwrite(dir, sizeof(t_entrada_directorio), cant_entradas, fs.volumen);
   free(dir);
-
-  fclose(f);
 }
 
 void leer_volumen(char *ruta, t_storage_config *config) {
-  FILE *f = fopen(ruta, "rb");
+  fs.volumen = fopen(ruta, "rb");
 
   fs.superbloque = NULL;
   fs.fat = NULL;
   fs.directorios = NULL;
 
   fs.superbloque = malloc(sizeof(t_superbloque));
-  fread(fs.superbloque, sizeof(t_superbloque), 1, f);
+  fread(fs.superbloque, sizeof(t_superbloque), 1, fs.volumen);
 
   if (strcmp(fs.superbloque->firma, "FAT32_TRAIN") != 0) {
-    fclose(f);
+    fclose(fs.volumen);
     free(fs.superbloque);
     return;
   }
 
   fs.fat = malloc(config->cant_bloques * sizeof(uint32_t));
-  fread(fs.fat, sizeof(uint32_t), config->cant_bloques, f);
+  fread(fs.fat, sizeof(uint32_t), config->cant_bloques, fs.volumen);
 
   int cant_entradas = (config->bloques_directorio * config->tam_bloque) /
                       sizeof(t_entrada_directorio);
   fs.directorios = malloc(cant_entradas * sizeof(t_entrada_directorio));
-  fread(fs.directorios, sizeof(t_entrada_directorio), cant_entradas, f);
-
-  fclose(f);
+  fread(fs.directorios, sizeof(t_entrada_directorio), cant_entradas,
+        fs.volumen);
 }
 
 // int guardar_checkpoint(char *name, void *data, int data_size) {}
@@ -113,4 +107,22 @@ int *buscar_bloques_libres(int data_size, t_storage_config *config) {
   }
 
   return bloques_encontrados;
+}
+
+void escribir_bloques(void *data, int data_size, int *bloques,
+                      int cant_bloques) {
+  int bytes_escritos = 0;
+  int tam_bloque = fs.superbloque->tam_bloque;
+
+  for (int i = 0; i < cant_bloques; i++) {
+    int offset = bloques[i] * tam_bloque;
+    int bytes_a_escribir = data_size - bytes_escritos;
+    if (bytes_a_escribir > tam_bloque) {
+      bytes_a_escribir = tam_bloque;
+    }
+    fseek(fs.volumen, offset, SEEK_SET);
+    fwrite((uint8_t *)data + bytes_escritos, 1, bytes_a_escribir, fs.volumen);
+
+    bytes_escritos += bytes_a_escribir;
+  }
 }

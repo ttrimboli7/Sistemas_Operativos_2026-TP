@@ -3,6 +3,7 @@
 
 #include "configStorage.h"
 #include <stdint.h>
+#include <stdio.h>
 
 typedef struct {
   char firma[12];
@@ -23,10 +24,15 @@ typedef struct {
   uint32_t *fat;
   t_entrada_directorio *directorios;
   char *ruta_volumen;
+  FILE *volumen;
 } t_filesystem;
 
 void iniciar_filesystem(t_storage_config *config);
 void formatear_volumen(char *ruta, t_storage_config *config);
 void leer_volumen(char *ruta, t_storage_config *config);
+int buscar_entrada_libre(t_storage_config *config);
+int *buscar_bloques_libres(int data_size, t_storage_config *config);
+void escribir_bloques(void *data, int data_size, int *bloques,
+                      int cant_bloques);
 
 #endif
