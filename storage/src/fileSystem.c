@@ -68,11 +68,10 @@ void leer_volumen(char *ruta, t_storage_config *config) {
         fs.volumen);
 }
 
-// int guardar_checkpoint(char *name, void *data, int data_size) {}
-
-int buscar_entrada_libre(t_storage_config *config) {
-  int cant_entradas = (config->bloques_directorio * config->tam_bloque) /
-                      sizeof(t_entrada_directorio);
+int buscar_entrada_libre() {
+  int cant_entradas =
+      (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
+      sizeof(t_entrada_directorio);
 
   for (int i = 0; i < cant_entradas; i++) {
     if (fs.directorios[i].estado == 0) {
@@ -82,16 +81,17 @@ int buscar_entrada_libre(t_storage_config *config) {
   return -1;
 }
 
-int *buscar_bloques_libres(int data_size, t_storage_config *config) {
-  int primer_bloque_datos = 1 + config->bloques_directorio;
-  int cant_bloques = (data_size + config->tam_bloque - 1) / config->tam_bloque;
+int *buscar_bloques_libres(int data_size) {
+  int primer_bloque_datos = 1 + fs.superbloque->bloques_directorio;
+  int cant_bloques =
+      (data_size + fs.superbloque->tam_bloque - 1) / fs.superbloque->tam_bloque;
   int *bloques_encontrados = malloc(cant_bloques * sizeof(int));
   if (!bloques_encontrados) {
     return NULL;
   }
   int count = 0;
 
-  for (int i = primer_bloque_datos; i < config->cant_bloques; i++) {
+  for (int i = primer_bloque_datos; i < fs.superbloque->cant_bloques; i++) {
     if (fs.fat[i] == 0) {
       bloques_encontrados[count] = i;
       count++;
@@ -160,4 +160,31 @@ void guardar_directorio_a_disco() {
   fwrite(fs.directorios, sizeof(t_entrada_directorio), cant_entradas,
          fs.volumen);
   fflush(fs.volumen);
+}
+
+int guardar_checkpoint(char *name, void *data, int data_size) {
+  int entrada = buscar_entrada_libre();
+  if (entrada == -1) {
+    error_show("Directorio lleno");
+    return -1;
+  }
+
+  int cant_bloques =
+      (data_size + fs.superbloque->tam_bloque - 1) / fs.superbloque->tam_bloque;
+
+  int *bloques = buscar_bloques_libres(data_size);
+  if (!bloques) {
+    error_show("Sin espacio");
+    return -1;
+  }
+
+  escribir_bloques(data, data_size, bloques, cant_bloques);
+  actualizar_fat(bloques, cant_bloques);
+  actualizar_directorio(entrada, name, data_size, bloques[0]);
+
+  guardar_fat_a_disco();
+  guardar_directorio_a_disco();
+
+  free(bloques);
+  return 0;
 }

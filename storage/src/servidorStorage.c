@@ -16,7 +16,7 @@ void *atender_cliente_storage(void *arg) {
 
     switch (operacion) {
 
-    case HANDSHAKE:
+    case HANDSHAKE: {
       char *nombre = (char *)p->buffer->stream;
       log_info(logger, "## Módulo: %s", nombre);
 
@@ -26,8 +26,8 @@ void *atender_cliente_storage(void *arg) {
       eliminar_paquete(respuesta);
 
       break;
-
-    case SAVE_CHECKPOINT:
+    }
+    case SAVE_CHECKPOINT: {
       void *stream = p->buffer->stream;
       int offset = 0;
 
@@ -41,17 +41,16 @@ void *atender_cliente_storage(void *arg) {
 
       int data_size = p->buffer->size - offset;
       void *data = stream + offset;
-      /*
+
       int resultado = guardar_checkpoint(name, data, data_size);
 
       t_paquete *respuesta = crear_paquete(resultado == 0 ? OK : ERROR);
       enviar_paquete(respuesta, fd);
       eliminar_paquete(respuesta);
-      */
 
       free(name);
       break;
-
+    }
     default:
       break;
     }

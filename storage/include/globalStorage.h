@@ -6,6 +6,7 @@
 #include <string.h>
 
 // ### BIBLIOTECAS COMMONS ###
+#include <commons/error.h>
 #include <commons/log.h>
 #include <commons/string.h>
 

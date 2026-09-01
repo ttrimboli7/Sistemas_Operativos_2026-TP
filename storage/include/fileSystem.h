@@ -30,9 +30,15 @@ typedef struct {
 void iniciar_filesystem(t_storage_config *config);
 void formatear_volumen(char *ruta, t_storage_config *config);
 void leer_volumen(char *ruta, t_storage_config *config);
-int buscar_entrada_libre(t_storage_config *config);
-int *buscar_bloques_libres(int data_size, t_storage_config *config);
+int buscar_entrada_libre();
+int *buscar_bloques_libres(int data_size);
 void escribir_bloques(void *data, int data_size, int *bloques,
                       int cant_bloques);
+void actualizar_fat(int *bloques, int cant_bloques);
+void actualizar_directorio(int entrada, char *nombre, int tamanio,
+                           int bloque_inicial);
+void guardar_fat_a_disco();
+void guardar_directorio_a_disco();
+int guardar_checkpoint(char *name, void *data, int data_size);
 
 #endif
