@@ -19,7 +19,7 @@ extern t_config* placa_config;
 
 typedef struct {
     int socket;
-    char* mensaje;
+    uint32_t id_core;
 } t_core;
 
 

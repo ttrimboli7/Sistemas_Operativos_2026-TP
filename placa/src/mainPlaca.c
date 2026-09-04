@@ -41,15 +41,14 @@ void* gestionar_conexiones(void* _) {
                 close(nuevo_cliente_fd);
                 pthread_exit(NULL);
             }
-            char* mensaje_core = extraer_string(buffer);
+            uint32_t id_core = extraer_uint32(buffer);
             liberar_buffer(buffer);
 
             t_core* nuevo_core = malloc(sizeof(t_core));
             nuevo_core->socket = nuevo_cliente_fd;
-            nuevo_core->mensaje = mensaje_core;
+            nuevo_core->id_core = id_core;
             pthread_t hilo_core;
             pthread_create(&hilo_core, NULL, gestionar_core, nuevo_core);
-            
         } else {
             log_info_seguro(placa_logger, "## Módulo: PLANIFICADOR - conectado");
         }

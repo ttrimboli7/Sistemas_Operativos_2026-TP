@@ -7,7 +7,7 @@ void* gestionar_core(void* arg) {
         switch (cod_op)
         {
         case HANDSHAKE_CORE:
-            log_info_seguro(placa_logger, "Se recibió con éxito el siguiente mensaje de CORE: %s", core->mensaje);
+            log_info_seguro(placa_logger, "Se recibió con éxito el id_core: %s", core->id_core);
             
             t_buffer* buffer = crear_buffer();
             t_paquete* paquete = crear_paquete_con_codigo_de_operacion(HANDSHAKE_OK, buffer);
