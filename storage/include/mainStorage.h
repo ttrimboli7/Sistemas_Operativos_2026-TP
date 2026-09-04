@@ -5,4 +5,7 @@
 #include "globalStorage.h"
 #include "servidorStorage.h"
 
+// ### BIBLIOTECAS EXTERNAS ###
+#include <pthread.h>
+
 #endif

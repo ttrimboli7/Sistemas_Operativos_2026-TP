@@ -1,4 +1,4 @@
-#include <../include/mainStorage.h>
+#include "mainStorage.h"
 
 int main(int argc, char *argv[]) {
   if (argc != 2) {
@@ -8,9 +8,15 @@ int main(int argc, char *argv[]) {
 
   saludar("storage");
 
-  t_log *logger = log_create("storage.log", "STORAGE", true, LOG_LEVEL_INFO);
+  t_storage_config *config = crear_config(argv[1]);
 
-  int fd_servidor = iniciar_servidor("8080", logger);
+  logger = log_create("storage.log", "STORAGE", true,
+                      log_level_from_string(config->log_level));
+
+  iniciar_filesystem(config);
+
+  int fd_servidor =
+      iniciar_servidor(string_itoa(config->puerto_escucha), logger);
 
   while (1) {
     int fd_cliente = esperar_cliente(fd_servidor, logger);

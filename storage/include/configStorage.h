@@ -1,8 +1,9 @@
 #ifndef CONFIG_STORAGE_H_
 #define CONFIG_STORAGE_H_
 
-#include "globalStorage.h"
 #include <commons/config.h>
+#include <stdlib.h>
+#include <string.h>
 
 typedef struct {
   int puerto_escucha;
