@@ -1,4 +1,4 @@
-#include <../includes/mainPlaca>
+#include "../includes/mainPlaca.h"
 
 int main(int argc, char* argv[]) {
     if (argc != 2)
@@ -15,7 +15,9 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_conexiones, NULL, gestionar_conexiones, NULL);
     pthread_detach(hilo_conexiones);
 
-    liberar_recursos();
+    log_destroy(placa_logger);
+    config_destroy(placa_config);
+    close(puerto_escucha_fd);
     return 0;
 }
 
@@ -32,7 +34,7 @@ void* gestionar_conexiones(void* _) {
         int cod_op = recibir_operacion(nuevo_cliente_fd);
 
         if(cod_op == HANDSHAKE_CORE) { // CORE
-            log_info_seguro(placa_ĺogger, "## Módulo: CORE - conectado");
+            log_info_seguro(placa_logger, "## Módulo: CORE - conectado");
             t_buffer* buffer = recibir_buffer(nuevo_cliente_fd);
             if(buffer == NULL) {
                 log_error_seguro(placa_logger, "Error al extraer buffer de CORE");
@@ -47,16 +49,10 @@ void* gestionar_conexiones(void* _) {
             nuevo_core->mensaje = mensaje_core;
             pthread_t hilo_core;
             pthread_create(&hilo_core, NULL, gestionar_core, nuevo_core);
-
-        } if else
+            
+        } else
         {
-            log_info_seguro(placa_ĺogger, "## Módulo: PLANIFICADOR - conectado");
+            log_info_seguro(placa_logger, "## Módulo: PLANIFICADOR - conectado");
         }
     }
-}
-
-void liberar_recursos() {
-    log_destroy(placa_logger);
-    config_destroy(placa_config);
-    close(puerto_escucha_fd);
 }

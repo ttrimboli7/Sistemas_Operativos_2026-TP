@@ -4,7 +4,7 @@
 #include "globalPlaca.h"
 
 void iniciar_placa(char* archivo_configuracion);
-void iniciar_config();
+void iniciar_config(char* archivo_config);
 void iniciar_loggers();
 
 #endif

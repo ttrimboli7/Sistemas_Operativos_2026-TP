@@ -1,7 +1,7 @@
 #include "../includes/iniciarPlaca.h"
 
 void iniciar_placa(char* archivo_configuracion) {
-    iniciar_config();
+    iniciar_config(archivo_configuracion);
     iniciar_loggers();
 }
 
@@ -17,7 +17,7 @@ void iniciar_config(char* archivo_config) {
     char* dir = dirname(exe_path);
 
     char config_path[PATH_MAX];
-    snprintf(config_path, sizeof(config_path), "../placa.config", dir);
+    snprintf(config_path, sizeof(config_path), "%s../placa.config", dir);
 
     placa_config = config_create(config_path);
 
@@ -26,7 +26,7 @@ void iniciar_config(char* archivo_config) {
         exit(EXIT_FAILURE);
     }
 
-    PUERTO_ESCUCHA = config_get_int_value(placa_config, "PUERTO_ESCUCHA");
+    PUERTO_ESCUCHA = config_get_string_value(placa_config, "PUERTO_ESCUCHA");
     LOG_LEVEL = config_get_string_value(placa_config, "LOG_LEVEL");
     TAM_MEMORIA = config_get_int_value(placa_config, "TAM_MEMORIA");
     TAM_PAGINA = config_get_int_value(placa_config, "TAM_PAGINA");

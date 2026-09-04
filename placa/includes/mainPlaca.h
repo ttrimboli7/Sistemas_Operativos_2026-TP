@@ -6,7 +6,7 @@
 #include "placa_core.h"
 #include "placa_planificador.h"
 
-int PUERTO_ESCUCHA;
+char* PUERTO_ESCUCHA;
 char* LOG_LEVEL;
 int TAM_MEMORIA;
 int TAM_PAGINA;

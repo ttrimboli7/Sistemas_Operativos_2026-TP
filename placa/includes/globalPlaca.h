@@ -1,9 +1,9 @@
 #ifndef GLOBALPLACA_H_
 #define GLOBALPLACA_H_
 
-#include <../../utils/includes/utils.h>
+#include "../../utils/includes/utils.h"
 
-extern int PUERTO_ESCUCHA;
+extern char* PUERTO_ESCUCHA;
 extern char* LOG_LEVEL;
 extern int TAM_MEMORIA;
 extern int TAM_PAGINA;
