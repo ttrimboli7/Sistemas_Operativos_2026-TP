@@ -8,6 +8,9 @@ typedef enum{
 
     ENVIAR_ID_CORE,
     MENSAJE_TEST
+
+    HANDSHAKE_CORE,
+    HANDSHAKE_OK
     
 } op_code;
 
