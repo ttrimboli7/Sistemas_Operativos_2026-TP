@@ -1,0 +1,46 @@
+#ifndef FILE_SYSTEM_H_
+#define FILE_SYSTEM_H_
+
+#include "configStorage.h"
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct {
+  char firma[12];
+  uint32_t tam_bloque;
+  uint32_t cant_bloques;
+  uint32_t bloques_directorio;
+} __attribute__((packed)) t_superbloque;
+
+typedef struct {
+  uint8_t estado;
+  char nombre[23];
+  uint32_t tamanio;
+  uint32_t bloque_inicial;
+} __attribute__((packed)) t_entrada_directorio;
+
+typedef struct {
+  t_superbloque *superbloque;
+  uint32_t *fat;
+  t_entrada_directorio *directorios;
+  char *ruta_volumen;
+  FILE *volumen;
+} t_filesystem;
+
+void iniciar_filesystem(t_storage_config *config);
+void formatear_volumen(char *ruta, t_storage_config *config);
+void leer_volumen(char *ruta, t_storage_config *config);
+int buscar_entrada_libre();
+int *buscar_bloques_libres(int data_size);
+void escribir_bloques(void *data, int data_size, int *bloques,
+                      int cant_bloques);
+void actualizar_fat(int *bloques, int cant_bloques);
+void actualizar_directorio(int entrada, char *nombre, int tamanio,
+                           int bloque_inicial);
+void guardar_fat_a_disco();
+void guardar_directorio_a_disco();
+int buscar_checkpoint(char *name);
+void liberar_bloques_checkpoint(int entrada);
+int guardar_checkpoint(char *name, void *data, int data_size);
+
+#endif
