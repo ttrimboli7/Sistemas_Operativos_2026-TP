@@ -1,11 +1,17 @@
-#ifndef COD_OPERACION_H_
-#define COD_OPERACION_H_
+#ifndef CODIGO_OPERACION_H_
+#define CODIGO_OPERACION_H_
 
-typedef enum {
+//mensaje de control
+#define DESCONEXION -1
 
-  HANDSHAKE_CORE,
-  HANDSHAKE_OK
+typedef enum{
 
+    ENVIAR_ID_CORE,
+    MENSAJE_TEST
+
+    HANDSHAKE_CORE,
+    HANDSHAKE_OK
+    
 } op_code;
 
 #endif

@@ -9,7 +9,7 @@
 #include <commons/log.h>
 #include <commons/collections/list.h>
 #include <assert.h>
-#include <../includes/codigo_operacion.h>
+#include "../includes/codigo_operacion.h"
 #include <stdarg.h>
 #include <pthread.h>
 #include <commons/temporal.h>
