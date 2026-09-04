@@ -5,6 +5,6 @@
 #include "iniciarCore.h"
 #include "core_planificador.h"
 #include "core_placa.h"
-#include <../../utils/...>
+#include "../../utils/includes/utils.h"
 
 #endif 
