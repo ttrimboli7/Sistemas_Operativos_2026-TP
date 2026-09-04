@@ -50,8 +50,7 @@ void* gestionar_conexiones(void* _) {
             pthread_t hilo_core;
             pthread_create(&hilo_core, NULL, gestionar_core, nuevo_core);
             
-        } else
-        {
+        } else {
             log_info_seguro(placa_logger, "## Módulo: PLANIFICADOR - conectado");
         }
     }

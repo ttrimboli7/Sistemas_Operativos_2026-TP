@@ -17,7 +17,7 @@ void iniciar_config(char* archivo_config) {
     char* dir = dirname(exe_path);
 
     char config_path[PATH_MAX];
-    snprintf(config_path, sizeof(config_path), "%s../placa.config", dir);
+    snprintf(config_path, sizeof(config_path), "%s/../placa.config", dir, archivo_config);
 
     placa_config = config_create(config_path);
 
