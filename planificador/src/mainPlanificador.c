@@ -36,19 +36,11 @@ int main(int argc, char *argv[]) {
     pthread_detach(hilo);
   }
 
-  while (1) {
-    pause();
-  }
-
   return 0;
 }
 
-void *gestionar_conexiones(void *_) {
-
-  int cliente_fd = esperar_cliente(puerto_escucha_fd, logger);
-  if (cliente_fd < 0) {
-    log_error_seguro(logger, "Error al aceptar un cliente");
-  }
+void *gestionar_conexiones(void *arg) {
+  int cliente_fd = *(int *)arg;
 
   t_paquete *p = recibir_paquete(cliente_fd);
   if (!p) {
