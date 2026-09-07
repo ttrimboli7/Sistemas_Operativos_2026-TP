@@ -36,7 +36,9 @@ int main(int argc, char *argv[]) {
     pthread_detach(hilo);
   }
 
-  log_destroy(logger);
+  while (1) {
+    pause();
+  }
 
   return 0;
 }
