@@ -27,8 +27,8 @@ void *atender_cliente_storage(void *arg) {
       char *nombre = (char *)p->buffer->stream;
       log_info(logger, "## Módulo: %s", nombre);
 
-      t_paquete *respuesta = crear_paquete(STORAGE_OK);
-      cargar_buffer(respuesta, "STORAGE_OK", strlen("STORAGE_OK") + 1);
+      t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
+      cargar_buffer(respuesta, "HANDSHAKE_OK", strlen("HANDSHAKE_OK") + 1);
       enviar_paquete(respuesta, fd);
       eliminar_paquete(respuesta);
 
