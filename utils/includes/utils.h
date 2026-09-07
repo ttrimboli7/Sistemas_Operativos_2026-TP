@@ -63,6 +63,47 @@ typedef struct {
   t_buffer *buffer;
 } t_paquete;
 
+/*
+ * JERARQUÍA DE DATOS DEL PAQUETE
+ *
+ * PAQUETE COMPLETO
+ * │
+ * ├── operación
+ * │     └── 4 bytes == indica el codigo de operación
+ * │
+ * ├── buffer->size
+ * │     └── 4 bytes == indica cuánto ocupa TODO el stream
+ * │
+ * └── buffer->stream
+ *       │
+ *       ├── tamaño dato 1
+ *       │     └── 4 bytes
+ *       ├── dato 1
+ *       │
+ *       ├── tamaño dato 2
+ *       │     └── 4 bytes
+ *       ├── dato 2
+ *       │
+ *       ├── ....
+ *       │
+ *       ├── tamaño dato N
+ *       │     └── 4 bytes
+ *       └── dato N
+ *
+ *
+ * Ejemplo:
+ *
+ * [ OPERACION ][ BUFFER_SIZE ][ SIZE_DATO ][ DATO ][ SIZE_DATO ][ DATO ]
+ *      4              4              4         N          4         N
+ *
+ * buffer->size = tamaño de TODO el stream
+ *              = SIZE_DATO1 + DATO1 + ... + SIZE_DATON + DATON
+ *
+ * total = tamaño de OPERACION
+ *       + tamaño de BUFFER_SIZE
+ *       + buffer->size
+ */
+
 // ═══════════════════════════════════════
 // Logs thread-safe
 // ═══════════════════════════════════════

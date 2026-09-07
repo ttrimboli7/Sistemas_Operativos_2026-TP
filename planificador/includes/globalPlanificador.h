@@ -1,30 +1,26 @@
 #ifndef GLOBALPLANIFICADOR_H_
 #define GLOBALPLANIFICADOR_H_
 
-#include "../../utils/includes/utils.h"
+#include "utils.h"
 
-typedef struct{
-    int socket;
-    char* id_core;
+typedef struct {
+  char *puerto_escucha;
+  char *ip_placa;
+  char *puerto_placa;
+  char *ip_storage;
+  char *puerto_storage;
+  char *log_level;
+} t_planificador_config;
+
+typedef struct {
+  int socket;
+  char *id_core;
 } t_core;
 
-
-extern char* PUERTO_ESCUCHA;
-
-extern char* IP_PLACA;
-extern char* PUERTO_PLACA;
-
-extern char* IP_STORAGE;
-extern char* PUERTO_STORAGE;
-
-extern char* LOG_LEVEL;
-
-extern int servidor_fd;
+extern t_planificador_config *config_planificador;
+extern t_log *logger;
+extern int fd_servidor;
 extern int fd_placa;
 extern int fd_storage;
-
-extern t_log* logger_planificador;
-
-extern t_config* config_planificador;
 
 #endif

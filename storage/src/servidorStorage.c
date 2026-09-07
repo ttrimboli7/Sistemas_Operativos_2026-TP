@@ -28,7 +28,8 @@ void *atender_cliente_storage(void *arg) {
       log_info(logger, "## Módulo: %s", nombre);
 
       t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
-      cargar_buffer(respuesta, "HANDSHAKE_OK", strlen("HANDSHAKE_OK") + 1);
+      char *mensaje = "Recibí el HANDSHAKE";
+      agregar_a_paquete(respuesta, mensaje, strlen(mensaje) + 1);
       enviar_paquete(respuesta, fd);
       eliminar_paquete(respuesta);
 
@@ -38,9 +39,9 @@ void *atender_cliente_storage(void *arg) {
       void *stream = p->buffer->stream;
       int offset = 0;
 
-      int name_length;
-      memcpy(&name_length, stream + offset, sizeof(int));
-      offset += sizeof(int);
+      uint32_t name_length;
+      memcpy(&name_length, stream + offset, sizeof(uint32_t));
+      offset += sizeof(uint32_t);
 
       char *name = malloc(name_length);
       memcpy(name, stream + offset, name_length);

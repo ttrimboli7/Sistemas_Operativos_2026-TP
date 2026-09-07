@@ -2,8 +2,8 @@
 #define CORE_PLANIFICADOR_H_
 
 #include "globalCore.h"
-#include "../../utils/includes/utils.h"
+#include "utils.h"
 
 int conectar_y_handshake_planificador(void);
 
-#endif 
+#endif

@@ -7,39 +7,21 @@
 typedef enum {
   // ── Comunes ──────────────────────────
   MENSAJE,
-  HANDSHAKE,
-  HANDSHAKE_OK,
   OK,
   ERROR,
-
-  // ── Handshakes por módulo ────────────
-  HANDSHAKE_CORE,
-  HANDSHAKE_PLACA,
-  HANDSHAKE_STORAGE,
+  HANDSHAKE,
+  HANDSHAKE_OK,
 
   // ── Planificador ↔ Core ──────────────
-  DESPACHAR_PROCESO,
-  INTERRUPCION,
-  INIT_JOB,
-  EXIT,
-  ALLOC,
-  FREE,
-  LOAD_BATCH,
-  LABEL,
-  REPORT,
-  PAGE_FAULT,
 
-  // ── Core ↔ Placa (memoria) ───────────
-  LEER_MEMORIA,
-  ESCRIBIR_MEMORIA,
-  GUARDAR_CONTEXTO,
-  OBTENER_CONTEXTO,
+  // ── Core ↔ Placa ─────────────────────
 
   // ── Planificador ↔ Storage ───────────
   SAVE_CHECKPOINT,
   LOAD_CHECKPOINT,
   DELETE_CHECKPOINT,
   STORAGE_OK,
+
 } t_operacion;
 
 #endif

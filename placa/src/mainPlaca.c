@@ -22,6 +22,7 @@ int main(int argc, char *argv[]) {
   pthread_detach(hilo_conexiones);
 
   log_destroy(logger);
+  // Si quieren aca hacen una funcion de destruccion de cfg general o no.
   free(config_placa->puerto_escucha);
   free(config_placa->log_level);
   free(config_placa->algoritmo_reemplazo);

@@ -1,58 +1,43 @@
 #include "../includes/iniciarPlanificador.h"
 
-void iniciar_planificador(){
+void iniciar_planificador(char *archivo_config) {
+  t_config *cfg = config_create(archivo_config);
 
-    iniciar_config();
-    iniciar_logger();
+  if (cfg == NULL) {
+    error_show("No se pudo cargar el archivo de configuración");
+    exit(EXIT_FAILURE);
+  }
+
+  config_planificador = malloc(sizeof(t_planificador_config));
+  config_planificador->puerto_escucha =
+      strdup(config_get_string_value(cfg, "PUERTO_ESCUCHA"));
+  config_planificador->ip_placa =
+      strdup(config_get_string_value(cfg, "IP_PLACA"));
+  config_planificador->puerto_placa =
+      strdup(config_get_string_value(cfg, "PUERTO_PLACA"));
+  config_planificador->ip_storage =
+      strdup(config_get_string_value(cfg, "IP_STORAGE"));
+  config_planificador->puerto_storage =
+      strdup(config_get_string_value(cfg, "PUERTO_STORAGE"));
+  config_planificador->log_level =
+      strdup(config_get_string_value(cfg, "LOG_LEVEL"));
+
+  config_destroy(cfg);
+
+  if (!config_planificador->puerto_escucha || !config_planificador->ip_placa ||
+      !config_planificador->puerto_placa || !config_planificador->ip_storage ||
+      !config_planificador->puerto_storage || !config_planificador->log_level) {
+    error_show("Faltan campos obligatorios en el config");
+    exit(EXIT_FAILURE);
+  }
 }
 
-void iniciar_config(){
+void iniciar_loggers() {
+  logger = log_create("planificador.log", "PLANIFICADOR", true,
+                      log_level_from_string(config_planificador->log_level));
 
-
-    char exe_path[PATH_MAX];
-
-    ssize_t len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
-
-    if(len == -1){
-
-        perror("No se pudo obtener la ruta del ejecutable");
-        exit(EXIT_FAILURE);
-    }
-
-    exe_path[len] = '\0';
-
-    char* dir = dirname(exe_path);
-    
-    char config_path[PATH_MAX];
-
-    snprintf(config_path, sizeof(config_path), "%s/../planificador.config", dir);
-
-    printf("config_path=%s\n", config_path);
-
-    config_planificador = config_create(config_path);
-
-    if(config_planificador == NULL){
-
-        perror("No se pudo cargar planificador.config");
-
-        exit(EXIT_FAILURE);
-    }
-
-    PUERTO_ESCUCHA = config_get_string_value(config_planificador, "PUERTO_ESCUCHA");
-
-    IP_PLACA = config_get_string_value(config_planificador, "IP_PLACA");
-
-    PUERTO_PLACA = config_get_string_value(config_planificador, "PUERTO_PLACA");
-
-    IP_STORAGE = config_get_string_value(config_planificador, "IP_STORAGE");
-
-    PUERTO_STORAGE = config_get_string_value(config_planificador, "PUERTO_STORAGE");
-
-    LOG_LEVEL = config_get_string_value(config_planificador, "LOG_LEVEL");
-
-}
-
-void iniciar_logger(){
-
-    logger_planificador = log_create("planificador.log", "PLANIFICADOR", true, LOG_LEVEL_INFO);
+  if (logger == NULL) {
+    error_show("No se pudo crear el archivo log");
+    exit(EXIT_FAILURE);
+  }
 }

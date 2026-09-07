@@ -25,7 +25,7 @@ MAKE=make --no-print-directory
 
 # Set prerrequisites
 SRCS_C += $(shell find src -iname "*.c")
-SRCS_H += $(shell find src include -iname "*.h")
+SRCS_H += $(shell find src includes -iname "*.h")
 DEPS = $(foreach SHL,$(SHARED_LIBPATHS),$(SHL:%=%/lib/lib$(notdir $(SHL)).so)) \
 	$(foreach STL,$(STATIC_LIBPATHS),$(STL:%=%/lib/lib$(notdir $(STL)).a))
 

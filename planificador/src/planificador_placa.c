@@ -1,16 +1,27 @@
-#include "../includes/planificador_placa.h"
+#include "planificador_placa.h"
 
-void conectar_placa(){
+void conectar_placa() {
+  fd_placa = crear_conexion(config_planificador->ip_placa,
+                            config_planificador->puerto_placa, logger);
 
-    fd_placa = crear_conexion_cliente(IP_PLACA, PUERTO_PLACA);
+  if (fd_placa < 0) {
+    log_error(logger, "No se pudo conectar con la Placa");
+    return;
+  }
 
-    if(fd_placa < 0){
+  t_paquete *paquete = crear_paquete(HANDSHAKE);
+  agregar_a_paquete(paquete, "PLANIFICADOR", strlen("PLANIFICADOR") + 1);
+  enviar_paquete(paquete, fd_placa);
+  eliminar_paquete(paquete);
 
-        log_error_seguro(logger_planificador, "No se pudo conectar con placa");
-
-        return;
-    }
-
-    log_info_seguro(logger_planificador, "Conectado a Placa");
-
+  t_paquete *respuesta = recibir_paquete(fd_placa);
+  if (respuesta && respuesta->operacion == HANDSHAKE_OK) {
+    log_info(logger, "Conectado a Placa");
+  } else {
+    log_error(logger, "Handshake rechazado por la Placa");
+    liberar_conexion(fd_placa, logger);
+    fd_placa = -1;
+  }
+  if (respuesta)
+    eliminar_paquete(respuesta);
 }

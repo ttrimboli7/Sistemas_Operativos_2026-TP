@@ -1,19 +1,7 @@
-#include "../includes/globalPlanificador.h"
+#include "globalPlanificador.h"
 
-char* PUERTO_ESCUCHA;
-
-char* IP_PLACA;
-char* PUERTO_PLACA;
-
-char* IP_STORAGE;
-char* PUERTO_STORAGE;
-
-char* LOG_LEVEL;
-
-int servidor_fd;
-int fd_placa;
-int fd_storage;
-
-t_log* logger_planificador;
-
-t_config* config_planificador;
+t_planificador_config *config_planificador = NULL;
+t_log *logger = NULL;
+int fd_servidor = 0;
+int fd_placa = 0;
+int fd_storage = 0;

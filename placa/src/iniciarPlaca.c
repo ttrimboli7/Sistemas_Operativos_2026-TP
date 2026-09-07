@@ -32,7 +32,9 @@ void iniciar_config(char *archivo_config) {
 
   config_destroy(cfg);
 
-  if (!config_placa) {
+  if (!config_placa->puerto_escucha || !config_placa->log_level ||
+      !config_placa->algoritmo_reemplazo || !config_placa->path_instrucciones ||
+      !config_placa->path_offload) {
     error_show("Faltan campos obligatorios en el config");
     exit(EXIT_FAILURE);
   }
