@@ -24,8 +24,11 @@ void *atender_cliente_storage(void *arg) {
     switch (operacion) {
 
     case HANDSHAKE: {
-      char *nombre = (char *)p->buffer->stream;
+      uint32_t size_dato;
+      void *dato = extraer_dato(p, &size_dato);
+      char *nombre = (char *)dato;
       log_info(logger, "## Módulo: %s", nombre);
+      free(dato);
 
       t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
       char *mensaje = "Recibí el HANDSHAKE";

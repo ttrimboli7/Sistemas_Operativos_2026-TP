@@ -4,5 +4,5 @@
 #include "globalPlanificador.h"
 
 void iniciar_planificador(char *archivo_config);
-
+void iniciar_loggers();
 #endif

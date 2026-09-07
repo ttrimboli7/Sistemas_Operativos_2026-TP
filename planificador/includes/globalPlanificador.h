@@ -19,7 +19,7 @@ typedef struct {
 
 extern t_planificador_config *config_planificador;
 extern t_log *logger;
-extern int fd_servidor;
+extern int puerto_escucha_fd;
 extern int fd_placa;
 extern int fd_storage;
 

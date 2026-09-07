@@ -5,5 +5,6 @@
 #include "utils.h"
 
 int conectar_y_handshake_placa(void);
+void *atender_placa(void *arg);
 
 #endif

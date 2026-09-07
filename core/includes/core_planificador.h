@@ -5,5 +5,6 @@
 #include "utils.h"
 
 int conectar_y_handshake_planificador(void);
+void *atender_planificador(void *arg);
 
 #endif

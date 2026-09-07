@@ -23,6 +23,6 @@ typedef struct {
 
 extern t_placa_config *config_placa;
 extern t_log *logger;
-extern int fd_servidor;
+extern int puerto_escucha_fd;
 
 #endif

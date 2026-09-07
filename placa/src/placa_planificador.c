@@ -1,1 +1,1 @@
-#include "../includes/placa_planificador.h"
+#include "placa_planificador.h"

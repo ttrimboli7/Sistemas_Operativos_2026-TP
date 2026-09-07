@@ -27,7 +27,12 @@ void iniciar_filesystem(t_storage_config *config) {
  * @param config  Configuración del Storage
  */
 void formatear_volumen(char *ruta, t_storage_config *config) {
+  mkdir(config->path_storage, 0777);
   fs.volumen = fopen(ruta, "wb");
+  if (!fs.volumen) {
+    error_show("No se pudo crear volumen.bin");
+    exit(EXIT_FAILURE);
+  }
 
   void *bloque_cero = calloc(1, config->tam_bloque);
   fwrite(bloque_cero, 1, config->tam_bloque, fs.volumen);
