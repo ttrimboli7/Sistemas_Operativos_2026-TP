@@ -14,7 +14,7 @@ typedef struct {
 
 typedef struct {
   int socket;
-  char *id_core;
+  uint32_t id_core;
 } t_core;
 
 extern t_planificador_config *config_planificador;
