@@ -1,54 +1,49 @@
-#include "../includes/iniciarPlaca.h"
+#include "iniciarPlaca.h"
 
-void iniciar_placa(char* archivo_configuracion) {
-    iniciar_config(archivo_configuracion);
-    iniciar_loggers();
+void iniciar_placa(char *archivo_config) {
+  iniciar_config(archivo_config);
+  iniciar_loggers();
 }
 
-void iniciar_config(char* archivo_config) {
-    char exe_path[PATH_MAX];
-    ssize_t len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
-    if (len == -1) {
-        perror("No se pudo obtener la ruta del ejecutable");
-        exit(EXIT_FAILURE);
-    }
-    exe_path[len] = '\0';
+void iniciar_config(char *archivo_config) {
+  t_config *cfg = config_create(archivo_config);
 
-    char* dir = dirname(exe_path);
+  if (cfg == NULL) {
+    error_show("No se pudo cargar el archivo de configuración");
+    exit(EXIT_FAILURE);
+  }
 
-    char config_path[PATH_MAX];
-    snprintf(config_path, sizeof(config_path), "%s/../placa.config", dir, archivo_config);
+  config_placa = malloc(sizeof(t_placa_config));
 
-    placa_config = config_create(config_path);
+  config_placa->puerto_escucha =
+      strdup(config_get_string_value(cfg, "PUERTO_ESCUCHA"));
+  config_placa->log_level = strdup(config_get_string_value(cfg, "LOG_LEVEL"));
+  config_placa->tam_memoria = config_get_int_value(cfg, "TAM_MEMORIA");
+  config_placa->tam_pagina = config_get_int_value(cfg, "TAM_PAGINA");
+  config_placa->retardo_memoria = config_get_int_value(cfg, "RETARDO_MEMORIA");
+  config_placa->algoritmo_reemplazo =
+      strdup(config_get_string_value(cfg, "ALGORITMO_REEMPLAZO"));
+  config_placa->path_instrucciones =
+      strdup(config_get_string_value(cfg, "PATH_INSTRUCCIONES"));
+  config_placa->path_offload =
+      strdup(config_get_string_value(cfg, "PATH_OFFLOAD"));
+  config_placa->tam_offload = config_get_int_value(cfg, "TAM_OFFLOAD");
+  config_placa->retardo_offload = config_get_int_value(cfg, "RETARDO_OFFLOAD");
 
-    if (placa_config == NULL) {
-        perror("No se pudo cargar el archivo de configuración");
-        exit(EXIT_FAILURE);
-    }
+  config_destroy(cfg);
 
-    PUERTO_ESCUCHA = config_get_string_value(placa_config, "PUERTO_ESCUCHA");
-    LOG_LEVEL = config_get_string_value(placa_config, "LOG_LEVEL");
-    TAM_MEMORIA = config_get_int_value(placa_config, "TAM_MEMORIA");
-    TAM_PAGINA = config_get_int_value(placa_config, "TAM_PAGINA");
-    RETARDO_MEMORIA = config_get_int_value(placa_config, "RETARDO_MEMORIA");
-    ALGORITMO_REEMPLAZO = config_get_string_value(placa_config, "ALGORITMO_REEMPLAZO");
-    PATH_INSTRUCCIONES = config_get_string_value(placa_config, "PATH_INSTRUCCIONES");
-    PATH_OFFLOAD = config_get_string_value(placa_config, "PATH_OFFLOAD");
-    TAM_OFFLOAD = config_get_int_value(placa_config, "TAM_OFFLOAD");
-    RETARDO_OFFLOAD = config_get_int_value(placa_config, "RETARDO_OFFLOAD");
-
-    if(PUERTO_ESCUCHA < 0 || LOG_LEVEL == NULL || TAM_MEMORIA < 0 || TAM_PAGINA < 0 || RETARDO_MEMORIA < 0 || ALGORITMO_REEMPLAZO == NULL || PATH_INSTRUCCIONES == NULL || PATH_OFFLOAD == NULL || TAM_OFFLOAD < 0 || RETARDO_OFFLOAD < 0) {
-    printf("Error al intentar cargar el config");
+  if (!config_placa) {
+    error_show("Faltan campos obligatorios en el config");
     exit(EXIT_FAILURE);
   }
 }
 
 void iniciar_loggers() {
-    placa_logger = log_create("placa.log", "P_LOG", 1, log_level_from_string(LOG_LEVEL));
+  logger = log_create("placa.log", "P_LOG", 1,
+                      log_level_from_string(config_placa->log_level));
 
-    if (placa_logger == NULL)
-    {
-        perror("No se pudo crear el archivo log");
-        exit(EXIT_FAILURE);
-    }
+  if (logger == NULL) {
+    error_show("No se pudo crear el archivo log");
+    exit(EXIT_FAILURE);
+  }
 }

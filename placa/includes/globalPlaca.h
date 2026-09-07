@@ -1,26 +1,28 @@
 #ifndef GLOBALPLACA_H_
 #define GLOBALPLACA_H_
 
-#include "../../utils/includes/utils.h"
-
-extern char* PUERTO_ESCUCHA;
-extern char* LOG_LEVEL;
-extern int TAM_MEMORIA;
-extern int TAM_PAGINA;
-extern int RETARDO_MEMORIA;
-extern char* ALGORITMO_REEMPLAZO;
-extern char* PATH_INSTRUCCIONES;
-extern char* PATH_OFFLOAD;
-extern int TAM_OFFLOAD;
-extern int RETARDO_OFFLOAD;
-
-extern t_log* placa_logger;
-extern t_config* placa_config;
+#include "utils.h"
 
 typedef struct {
-    int socket;
-    uint32_t id_core;
+  char *puerto_escucha;
+  char *log_level;
+  int tam_memoria;
+  int tam_pagina;
+  int retardo_memoria;
+  char *algoritmo_reemplazo;
+  char *path_instrucciones;
+  char *path_offload;
+  int tam_offload;
+  int retardo_offload;
+} t_placa_config;
+
+typedef struct {
+  int socket;
+  uint32_t id_core;
 } t_core;
 
+extern t_placa_config *config_placa;
+extern t_log *logger;
+extern int fd_servidor;
 
 #endif

@@ -1,25 +1,29 @@
 #include "../includes/placa_core.h"
 
-void* gestionar_core(void* arg) {
-    t_core* core = (t_core*) arg;
-    while (1) {
-        int cod_op = recibir_operacion(core->socket);
-        switch (cod_op)
-        {
-        case HANDSHAKE_CORE:
-            log_info_seguro(placa_logger, "Se recibió con éxito el id_core: %s", core->id_core);
-            
-            t_buffer* buffer = crear_buffer();
-            t_paquete* paquete = crear_paquete_con_codigo_de_operacion(HANDSHAKE_OK, buffer);
-            enviar_paquete(paquete, core->socket);
-            liberar_paquete(paquete);
-            break;
-        
-        default:
-            log_warning_seguro(placa_logger, "Operación desconocida");
-            log_info_seguro(placa_logger, "Core desconectado");
-            liberar_conexion(core->socket);
-            break;
-        }
+void *gestionar_core(void *arg) {
+  t_core *core = (t_core *)arg;
+
+  log_info_seguro(logger, "Hilo Core-%u iniciado", core->id_core);
+
+  while (1) {
+    t_paquete *p = recibir_paquete(core->socket);
+    if (!p) {
+      log_info_seguro(logger, "Core-%u desconectado", core->id_core);
+      liberar_conexion(core->socket, logger);
+      free(core);
+      return NULL;
     }
+
+    switch (p->operacion) {
+      // Aca irían las operaciones del core, decision de ustedes.z
+    default:
+      log_warning_seguro(logger, "Operación desconocida de Core-%u: %d",
+                         core->id_core, p->operacion);
+      break;
+    }
+
+    eliminar_paquete(p);
+  }
+
+  return NULL;
 }
