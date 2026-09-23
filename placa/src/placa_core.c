@@ -6,20 +6,37 @@ void *gestionar_core(void *arg) {
   log_info_seguro(logger, "Hilo Core-%u iniciado", core->id_core);
 
   while (1) {
-    t_paquete *p = recibir_paquete(core->socket);
+    t_paquete *p = recibir_paquete(core->socket_core);
     if (!p) {
       log_info_seguro(logger, "Core-%u desconectado", core->id_core);
-      liberar_conexion(core->socket, logger);
+      liberar_conexion(core->socket_core, logger);
       free(core);
       return NULL;
     }
 
     switch (p->operacion) {
-      // Aca irían las operaciones del core, decision de ustedes.z
-    default:
-      log_warning_seguro(logger, "Operación desconocida de Core-%u: %d",
+      case OBTENER_INSTRUCCION: {
+        uint32_t jid;
+        
+        memcpy(&jid, p->buffer->stream, sizeof(uint32_t));
+        char *instruccion = obtener_instruccion(jid);
+        if (!instruccion) {
+          t_paquete *respuesta = crear_paquete(OBTENER_INSTRUCCION_OK);
+          agregar_a_paquete(respuesta, instruccion, strlen(instruccion) + 1);
+          enviar_paquete(respuesta, core->socket_core);
+          eliminar_paquete(respuesta);
+          free(instruccion);
+        } else {
+          log_error_seguro(logger, "Error al obtener la instrucción");
+          free(instruccion);
+        }
+        break;
+      }
+
+      default:
+        log_warning_seguro(logger, "Operación desconocida de Core-%u: %d",
                          core->id_core, p->operacion);
-      break;
+        break;
     }
 
     eliminar_paquete(p);

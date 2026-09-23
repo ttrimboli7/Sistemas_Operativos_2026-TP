@@ -3,4 +3,6 @@
 
 #include "globalPlaca.h"
 
+void* gestionar_planificador(void* arg);
+
 #endif

@@ -14,7 +14,13 @@ typedef enum {
 
   // ── Planificador ↔ Core ──────────────
 
+  // ── Planificador ↔ Placa ─────────────
+  CREAR_JOB,
+  FINALIZAR_JOB,
+
   // ── Core ↔ Placa ─────────────────────
+  OBTENER_INSTRUCCION,
+  OBTENER_INSTRUCCION_OK,
 
   // ── Planificador ↔ Storage ───────────
   SAVE_CHECKPOINT,
