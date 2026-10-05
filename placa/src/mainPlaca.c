@@ -7,7 +7,8 @@ int main(int argc, char *argv[]) {
   }
 
   iniciar_placa(argv[1]);
-
+  inicializar_jobs();
+  
   puerto_escucha_fd = iniciar_servidor(config_placa->puerto_escucha, logger);
   if (puerto_escucha_fd < 0) {
     log_error_seguro(logger, "No se pudo levantar el servidor");

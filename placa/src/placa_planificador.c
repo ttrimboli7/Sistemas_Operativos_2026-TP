@@ -21,9 +21,9 @@ void *gestionar_planificador(void *arg) {
 
         memcpy(&jid, p->buffer->stream + offset, sizeof(uint32_t));
         offset += sizeof(uint32_t);
-        memccpy (&path_size, p->buffer->stream + offset, sizeof(uint32_t));
+        memcpy(&path_size, p->buffer->stream + offset, sizeof(uint32_t));
         offset += sizeof(uint32_t);
-        
+
         path = malloc(path_size + 1);
         memcpy(path, p->buffer->stream + offset, path_size);
         path[path_size] = '\0';
@@ -39,11 +39,13 @@ void *gestionar_planificador(void *arg) {
         finalizar_job(jid);
         break;
       }
-      
+
       default:
         log_warning_seguro(logger, "Operación desconocida de Planificador: %d",
                          p->operacion);
         break;
     }
+
+    eliminar_paquete(p);
   }
 }

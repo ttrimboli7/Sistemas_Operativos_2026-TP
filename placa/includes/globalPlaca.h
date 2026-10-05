@@ -35,6 +35,6 @@ typedef struct {
 extern t_placa_config *config_placa;
 extern t_log *logger;
 extern int puerto_escucha_fd;
-extern t_list *jobs;
+extern t_list *lista_jobs;
 
 #endif

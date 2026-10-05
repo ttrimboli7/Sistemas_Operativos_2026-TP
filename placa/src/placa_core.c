@@ -20,7 +20,7 @@ void *gestionar_core(void *arg) {
         
         memcpy(&jid, p->buffer->stream, sizeof(uint32_t));
         char *instruccion = obtener_instruccion(jid);
-        if (!instruccion) {
+        if (instruccion) {
           t_paquete *respuesta = crear_paquete(OBTENER_INSTRUCCION_OK);
           agregar_a_paquete(respuesta, instruccion, strlen(instruccion) + 1);
           enviar_paquete(respuesta, core->socket_core);
@@ -28,7 +28,6 @@ void *gestionar_core(void *arg) {
           free(instruccion);
         } else {
           log_error_seguro(logger, "Error al obtener la instrucción");
-          free(instruccion);
         }
         break;
       }
