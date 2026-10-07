@@ -1,4 +1,5 @@
 #include "mainPlaca.h"
+#include "placa_jobs.h"
 
 int main(int argc, char *argv[]) {
   if (argc != 2) {

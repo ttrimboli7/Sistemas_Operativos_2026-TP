@@ -1,4 +1,5 @@
 #include "../includes/placa_core.h"
+#include "../includes/placa_jobs.h"
 
 void *gestionar_core(void *arg) {
   t_core *core = (t_core *)arg;

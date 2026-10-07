@@ -1,4 +1,5 @@
 #include "placa_planificador.h"
+#include "placa_jobs.h"
 
 void *gestionar_planificador(void *arg) {
   t_planificador *planificador = (t_planificador *)arg;
