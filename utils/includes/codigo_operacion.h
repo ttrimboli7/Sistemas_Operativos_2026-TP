@@ -19,6 +19,10 @@ typedef enum {
   
   //  Core con Placa 
 
+  //  Planificador con placa
+
+  CREAR_JOB,
+
   //  Planificador con Storage 
   SAVE_CHECKPOINT,
   LOAD_CHECKPOINT,
