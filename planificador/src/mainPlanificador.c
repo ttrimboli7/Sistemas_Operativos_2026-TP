@@ -129,6 +129,7 @@ void crear_job_y_encolar(char* path_script) {
   // Notificamos a Placa para que registre y abra el archivo de instrucciones del Job
   t_paquete* paquete_placa = crear_paquete(CREAR_JOB);
   agregar_a_paquete(paquete_placa, &nuevo_job->jid, sizeof(uint32_t));
+  agregar_a_paquete(paquete_placa, nuevo_job->path_script, strlen(nuevo_job->path_script) + 1);
   enviar_paquete(paquete_placa, fd_placa);
   eliminar_paquete(paquete_placa);
 
