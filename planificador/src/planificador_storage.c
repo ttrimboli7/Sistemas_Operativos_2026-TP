@@ -1,4 +1,4 @@
-#include "../includes/planificador_storage.h"
+#include "planificador_storage.h"
 
 void conectar_storage(){
     fd_storage = crear_conexion(config_planificador->ip_storage, config_planificador->puerto_storage, logger);

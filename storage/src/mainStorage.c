@@ -6,8 +6,6 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  saludar("storage");
-
   t_storage_config *config = crear_config(argv[1]);
 
   logger = log_create("storage.log", "STORAGE", true,

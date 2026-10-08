@@ -3,8 +3,6 @@
 
 #include "globalPlanificador.h"
 
-void iniciar_planificador();
-void iniciar_config();
-void iniciar_logger();
-
+void iniciar_planificador(char *archivo_config);
+void iniciar_loggers();
 #endif

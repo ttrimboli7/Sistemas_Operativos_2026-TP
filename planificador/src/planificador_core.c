@@ -1,4 +1,4 @@
-#include "../includes/planificador_core.h"
+#include "planificador_core.h"
 
 void *atender_core(void *arg) {
   t_core *core = (t_core *)arg;

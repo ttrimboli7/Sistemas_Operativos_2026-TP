@@ -1,4 +1,4 @@
-#include "../includes/mainPlanificador.h"
+#include "mainPlanificador.h"
 
 int main(int argc, char *argv[]) {
   if (argc != 3) {

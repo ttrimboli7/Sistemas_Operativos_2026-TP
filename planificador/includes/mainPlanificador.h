@@ -11,6 +11,6 @@
 #include "planificador_placa.h"
 #include "planificador_storage.h"
 
-void* gestionar_conexiones(void* _);
+void *gestionar_conexiones(void *_);
 
 #endif

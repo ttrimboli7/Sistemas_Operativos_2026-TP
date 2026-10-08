@@ -1,4 +1,4 @@
-#include "../includes/globalPlanificador.h"
+#include "globalPlanificador.h"
 
 int servidor_fd;
 int fd_placa;

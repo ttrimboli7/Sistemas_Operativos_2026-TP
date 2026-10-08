@@ -4,6 +4,7 @@
 #include "configStorage.h"
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/stat.h>
 
 typedef struct {
   char firma[12];

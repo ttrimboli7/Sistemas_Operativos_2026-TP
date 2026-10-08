@@ -1,4 +1,4 @@
-#include "../includes/planificador_placa.h"
+#include "planificador_placa.h"
 
 void conectar_placa(){
     fd_placa = crear_conexion(config_planificador->ip_placa, config_planificador->puerto_placa, logger);

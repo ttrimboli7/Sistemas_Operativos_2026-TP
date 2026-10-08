@@ -24,11 +24,15 @@ void *atender_cliente_storage(void *arg) {
     switch (operacion) {
 
     case HANDSHAKE: {
-      char *nombre = (char *)p->buffer->stream;
+      uint32_t size_dato;
+      void *dato = extraer_dato(p, &size_dato);
+      char *nombre = (char *)dato;
       log_info(logger, "## Módulo: %s", nombre);
+      free(dato);
 
-      t_paquete *respuesta = crear_paquete(STORAGE_OK);
-      cargar_buffer(respuesta, "STORAGE_OK", strlen("STORAGE_OK") + 1);
+      t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
+      char *mensaje = "Recibí el HANDSHAKE";
+      agregar_a_paquete(respuesta, mensaje, strlen(mensaje) + 1);
       enviar_paquete(respuesta, fd);
       eliminar_paquete(respuesta);
 
@@ -38,9 +42,9 @@ void *atender_cliente_storage(void *arg) {
       void *stream = p->buffer->stream;
       int offset = 0;
 
-      int name_length;
-      memcpy(&name_length, stream + offset, sizeof(int));
-      offset += sizeof(int);
+      uint32_t name_length;
+      memcpy(&name_length, stream + offset, sizeof(uint32_t));
+      offset += sizeof(uint32_t);
 
       char *name = malloc(name_length);
       memcpy(name, stream + offset, name_length);

@@ -32,4 +32,14 @@ typedef enum {
 
 typedef t_operacion op_code;
 
+  // ── Core ↔ Placa ─────────────────────
+
+  // ── Planificador ↔ Storage ───────────
+  SAVE_CHECKPOINT,
+  LOAD_CHECKPOINT,
+  DELETE_CHECKPOINT,
+  STORAGE_OK,
+
+} t_operacion;
+
 #endif
