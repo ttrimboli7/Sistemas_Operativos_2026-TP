@@ -14,24 +14,30 @@ void *gestionar_planificador(void *arg) {
 
     switch (p->operacion) {
       case CREAR_JOB: {
-        uint32_t jid;
-        uint32_t path_size;
-        char *path;
-        int offset = 0;
+      uint32_t jid_size = 0;
+      uint32_t path_size = 0;
 
-        memcpy(&jid, p->buffer->stream + offset, sizeof(uint32_t));
-        offset += sizeof(uint32_t);
-        memcpy(&path_size, p->buffer->stream + offset, sizeof(uint32_t));
-        offset += sizeof(uint32_t);
+      void *jid_data = extraer_dato(p, &jid_size);
+      void *path_data = extraer_dato(p, &path_size);
 
-        path = malloc(path_size + 1);
-        memcpy(path, p->buffer->stream + offset, path_size);
-        path[path_size] = '\0';
-
-        crear_job(jid, path);
-        free(path);
-        break;
+      if (jid_data == NULL || jid_size != sizeof(uint32_t) ||
+          path_data == NULL || path_size == 0 ||
+          ((char *)path_data)[path_size - 1] != '\0') {
+          log_error_seguro(logger, "Paquete CREAR_JOB inválido");
+          free(jid_data);
+          free(path_data);
+          break;
       }
+
+     uint32_t jid;
+     memcpy(&jid, jid_data, sizeof(jid));
+
+     crear_job(jid, (char *)path_data);
+
+     free(jid_data);
+     free(path_data);
+     break;
+       }
 
       case FINALIZAR_JOB: {
         uint32_t jid;
