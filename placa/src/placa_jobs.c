@@ -1,4 +1,3 @@
-
 #include "placa_jobs.h"
 
 static pthread_mutex_t mutex_jobs = PTHREAD_MUTEX_INITIALIZER;
@@ -118,7 +117,7 @@ t_job *crear_job(uint32_t jid, char *path) {
     list_add(lista_jobs, job);
 
     pthread_mutex_unlock(&mutex_jobs);
-    log_info_seguro(logger, "Job %u creado; archivo: %s", jid, ruta);
+    log_info_seguro(logger, "## JID: %u - Job Creado", jid);
     return job;
 }
 
@@ -178,6 +177,10 @@ char *obtener_instruccion(uint32_t jid) {
            (instruccion[leidos - 1] == '\n' )) {
         instruccion[--leidos] = '\0';
     }
+
+    log_info_seguro(logger,
+        "## JID: %u - Obtener instrucción: %u - Instrucción: %s",
+        jid, job->pc_actual - 1, instruccion);
 
     pthread_mutex_unlock(&mutex_jobs);
     return instruccion;

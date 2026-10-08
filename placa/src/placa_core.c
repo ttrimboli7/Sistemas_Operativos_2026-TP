@@ -33,6 +33,13 @@ void *gestionar_core(void *arg) {
         break;
       }
 
+      case FINALIZAR_JOB: {
+        uint32_t jid;
+        memcpy(&jid, p->buffer->stream, sizeof(uint32_t));
+        finalizar_job(jid);
+        break;
+      }
+
       default:
         log_warning_seguro(logger, "Operación desconocida de Core-%u: %d",
                          core->id_core, p->operacion);
@@ -41,6 +48,4 @@ void *gestionar_core(void *arg) {
 
     eliminar_paquete(p);
   }
-
-  return NULL;
 }
