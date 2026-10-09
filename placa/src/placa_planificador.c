@@ -40,10 +40,21 @@ void *gestionar_planificador(void *arg) {
        }
 
       case FINALIZAR_JOB: {
-        uint32_t jid;
-        memcpy(&jid, p->buffer->stream, sizeof(uint32_t));
-        finalizar_job(jid);
-        break;
+      uint32_t jid_size = 0;
+      void *jid_data = extraer_dato(p, &jid_size);
+
+      if (jid_data == NULL || jid_size != sizeof(uint32_t)) {
+          log_error_seguro(logger, "Paquete FINALIZAR_JOB inválido");
+          free(jid_data);
+          break;
+      }
+
+      uint32_t jid;
+      memcpy(&jid, jid_data, sizeof(uint32_t));
+
+      finalizar_job(jid);
+      free(jid_data);
+      break;
       }
 
       default:
