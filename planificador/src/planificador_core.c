@@ -52,12 +52,18 @@ void *atender_core(void *arg) {
           pthread_mutex_unlock(&mutex_exit);
           log_info_seguro(logger, "## (%d) Pasa del estado EXEC al estado EXIT", job->jid);
           
+          // Notifico a Placa que el Job finalizó para que cierre el archivo
+          t_paquete *paquete_placa = crear_paquete(FINALIZAR_JOB);
+          agregar_a_paquete(paquete_placa, &job->jid, sizeof(uint32_t));
+          enviar_paquete(paquete_placa, fd_placa);
+          eliminar_paquete(paquete_placa);
+
           int64_t tiempo_total = temporal_gettime(job->reloj);
           log_info_seguro(logger, "## (%d) finalizó su ejecución con motivo de SUCCESS. Estadísticas: Tiempo Total: %ld ms, Tiempo en NEW: %ld ms, Tiempo en READY: %ld ms, Transiciones a EXEC: %d, Syscalls: %d, Page Faults: %d, Memoria Max: %d bytes", 
                           job->jid, tiempo_total, job->tiempo_en_new, job->tiempo_en_ready, job->transiciones_ready_exec, job->cant_syscalls, job->cant_page_faults, job->max_memoria);
           
           temporal_destroy(job->reloj);
-          sem_post(&sem_grado_multiprogramacion); 
+          sem_post(&sem_grado_multiprogramacion);
 
         } else {
           job->cant_syscalls++;
