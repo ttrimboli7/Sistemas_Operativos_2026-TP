@@ -22,6 +22,7 @@ typedef enum {
   //  Planificador con placa
 
   CREAR_JOB,
+  FINALIZAR_JOB
 
   //  Planificador con Storage 
   SAVE_CHECKPOINT,
