@@ -1,4 +1,5 @@
 #include "core_planificador.h"
+#include "jobInterpreter.h"
 
 int conectar_y_handshake_planificador(void) {
   int socket = crear_conexion(config_core->ip_planificador,
@@ -11,6 +12,8 @@ int conectar_y_handshake_planificador(void) {
 
   t_paquete *paquete = crear_paquete(HANDSHAKE);
   agregar_a_paquete(paquete, "CORE", strlen("CORE") + 1);
+  uint32_t id_core = 1; // ver variable del id
+  agregar_a_paquete(paquete, &id_core, sizeof(uint32_t));
   enviar_paquete(paquete, socket);
   eliminar_paquete(paquete);
 
@@ -37,11 +40,33 @@ void *atender_planificador(void *arg) {
       return NULL;
     }
 
+    uint32_t size;
     switch (p->operacion) {
+      case EJECUTAR_JOB: {
+        uint32_t *jid_ptr = (uint32_t *)extraer_dato(p, &size);
+        t_registros *registros = (t_registros *)extraer_dato(p, &size);
+        
+        uint32_t jid = *jid_ptr;
+        free(jid_ptr);
 
-    default:
-      log_warning(logger, "Operación desconocida: %d", p->operacion);
-      break;
+        log_info(logger, "## Ejecutando Job ID: %u", jid);
+
+        iniciar_ciclo_instruccion(jid, *registros);
+
+        free(registros);
+        break;
+      }
+
+      case INTERRUPCION_FIN_QUANTUM: {
+        pthread_mutex_lock(&mutex_estado);
+        hay_interrupcion = true;
+        pthread_mutex_unlock(&mutex_estado);
+        break;
+      }
+
+      default:
+        log_warning(logger, "Operación desconocida: %d", p->operacion);
+        break;
     }
 
     eliminar_paquete(p);

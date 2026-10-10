@@ -11,6 +11,8 @@ int conectar_y_handshake_placa(void) {
 
   t_paquete *paquete = crear_paquete(HANDSHAKE);
   agregar_a_paquete(paquete, "CORE", strlen("CORE") + 1);
+  uint32_t id_core = 1; // ver variable del id
+  agregar_a_paquete(paquete, &id_core, sizeof(uint32_t));
   enviar_paquete(paquete, socket);
   eliminar_paquete(paquete);
 

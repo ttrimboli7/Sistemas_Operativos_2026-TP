@@ -11,7 +11,7 @@ void *gestionar_planificador(void *arg) {
         free(planificador);
         return NULL;
     }
-
+    log_info_seguro(logger, "Operación recibida del planificador: %d (CREAR_JOB es: %d)", p->operacion, CREAR_JOB);
     switch (p->operacion) {
       case CREAR_JOB: {
       uint32_t jid_size = 0;

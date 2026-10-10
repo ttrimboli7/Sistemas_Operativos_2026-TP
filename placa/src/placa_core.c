@@ -16,9 +16,19 @@ void *gestionar_core(void *arg) {
 
     switch (p->operacion) {
       case OBTENER_INSTRUCCION: {
+        uint32_t jid_size = 0;
+        void *jid_data = extraer_dato(p, &jid_size);
+
+        if (jid_data == NULL || jid_size != sizeof(uint32_t)) {
+          log_error_seguro(logger, "Paquete OBTENER_INSTRUCCION inválido");
+          free(jid_data);
+          break;
+        }
+
         uint32_t jid;
-        
-        memcpy(&jid, p->buffer->stream, sizeof(uint32_t));
+        memcpy(&jid, jid_data, sizeof(uint32_t));
+        free(jid_data);
+
         char *instruccion = obtener_instruccion(jid);
         if (instruccion) {
           t_paquete *respuesta = crear_paquete(OBTENER_INSTRUCCION_OK);
@@ -27,17 +37,10 @@ void *gestionar_core(void *arg) {
           eliminar_paquete(respuesta);
           free(instruccion);
         } else {
-          log_error_seguro(logger, "Error al obtener la instrucción");
+          log_error_seguro(logger, "Error al obtener la instrucción para JID: %u", jid);
         }
         break;
       }
-
-      default:
-        log_warning_seguro(logger, "Operación desconocida de Core-%u: %d",
-                         core->id_core, p->operacion);
-        break;
     }
-
-    eliminar_paquete(p);
   }
 }
