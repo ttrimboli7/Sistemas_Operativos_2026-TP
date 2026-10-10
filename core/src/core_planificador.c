@@ -12,7 +12,6 @@ int conectar_y_handshake_planificador(void) {
 
   t_paquete *paquete = crear_paquete(HANDSHAKE);
   agregar_a_paquete(paquete, "CORE", strlen("CORE") + 1);
-  uint32_t id_core = 1; // ver variable del id
   agregar_a_paquete(paquete, &id_core, sizeof(uint32_t));
   enviar_paquete(paquete, socket);
   eliminar_paquete(paquete);
@@ -29,6 +28,20 @@ int conectar_y_handshake_planificador(void) {
   log_info(logger, "## Conectado a Planificador exitosamente");
   eliminar_paquete(respuesta);
   return socket;
+}
+
+typedef struct {
+  uint32_t jid;
+  t_registros registros;
+} t_args_ejecucion;
+
+// El ciclo de instrucción corre en su propio hilo para que atender_planificador siga
+// leyendo el socket y pueda recibir la INTERRUPCION_FIN_QUANTUM mientras se ejecuta.
+static void *ejecutar_job(void *arg) {
+  t_args_ejecucion *a = (t_args_ejecucion *)arg;
+  iniciar_ciclo_instruccion(a->jid, a->registros);
+  free(a);
+  return NULL;
 }
 
 void *atender_planificador(void *arg) {
@@ -51,9 +64,26 @@ void *atender_planificador(void *arg) {
 
         log_info(logger, "## Ejecutando Job ID: %u", jid);
 
-        iniciar_ciclo_instruccion(jid, *registros);
+        // Se limpia la interrupción ACÁ (en el hilo lector) y no en el hilo de ejecución:
+        // así una interrupción del NUEVO despacho nunca se pisa con este reset.
+        pthread_mutex_lock(&mutex_estado);
+        hay_interrupcion = false;
+        pthread_mutex_unlock(&mutex_estado);
 
+        t_args_ejecucion *args = malloc(sizeof(t_args_ejecucion));
+        args->jid = jid;
+        args->registros = *registros;
         free(registros);
+
+        pthread_t hilo_ejecucion;
+        pthread_create(&hilo_ejecucion, NULL, ejecutar_job, args);
+        pthread_detach(hilo_ejecucion);
+        break;
+      }
+
+      case OK: {
+        // Respuesta a una syscall no bloqueante (INIT_JOB): despierta al hilo de ejecución
+        sem_post(&sem_respuesta_planificador);
         break;
       }
 

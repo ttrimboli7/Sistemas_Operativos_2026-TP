@@ -3,30 +3,16 @@
 #include <unistd.h>
 #include <limits.h>
 
-void iniciar_planificador(){
-    iniciar_config();
+void iniciar_planificador(char *archivo_config){
+    iniciar_config(archivo_config);
     iniciar_logger();
 }
 
-void iniciar_config(){
-    char exe_path[PATH_MAX];
-    ssize_t len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
-
-    if(len == -1){
-        perror("No se pudo obtener la ruta del ejecutable");
-        exit(EXIT_FAILURE);
-    }
-
-    exe_path[len] = '\0';
-    char* dir = dirname(exe_path);
-    
-    char config_path[PATH_MAX];
-    snprintf(config_path, sizeof(config_path), "%s/../planificador.config", dir);
-
-    t_config* cfg = config_create(config_path);
+void iniciar_config(char *archivo_config){
+    t_config* cfg = config_create(archivo_config);
 
     if(cfg == NULL){
-        perror("No se pudo cargar planificador.config");
+        fprintf(stderr, "No se pudo cargar el archivo de configuracion: %s\n", archivo_config);
         exit(EXIT_FAILURE);
     }
 

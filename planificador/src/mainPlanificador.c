@@ -6,7 +6,7 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  iniciar_planificador();
+  iniciar_planificador(argv[1]);
 
   // Inicializar Estructuras
   generador_jid = 0;
@@ -50,8 +50,10 @@ int main(int argc, char *argv[]) {
     int cliente_fd = esperar_cliente(puerto_escucha_fd, logger);
     if (cliente_fd < 0) continue;
 
+    int *fd_arg = malloc(sizeof(int));
+    *fd_arg = cliente_fd;
     pthread_t hilo_conexion;
-    pthread_create(&hilo_conexion, NULL, gestionar_conexiones, &cliente_fd);
+    pthread_create(&hilo_conexion, NULL, gestionar_conexiones, fd_arg);
     pthread_detach(hilo_conexion);
   }
 
@@ -60,6 +62,7 @@ int main(int argc, char *argv[]) {
 
 void *gestionar_conexiones(void *arg) {
   int cliente_fd = *(int *)arg;
+  free(arg);
   t_paquete *p = recibir_paquete(cliente_fd); 
 
   if (!p) { 
@@ -73,17 +76,30 @@ void *gestionar_conexiones(void *arg) {
       char *nombre = (char *)extraer_dato(p, &size); 
       log_info_seguro(logger, "## Módulo: %s", nombre);
       
+      t_core *nuevo_core = NULL;
+
       if (strcmp(nombre, "CORE") == 0) {
         uint32_t *id_core_ptr = (uint32_t *)extraer_dato(p, &size);
-        uint32_t id_core = *id_core_ptr;
+        uint32_t id_core = id_core_ptr != NULL ? *id_core_ptr : 0;
         free(id_core_ptr);
-        
-        t_core *nuevo_core = malloc(sizeof(t_core));
+
+        nuevo_core = malloc(sizeof(t_core));
         nuevo_core->socket = cliente_fd;
         nuevo_core->id_core = id_core;
         nuevo_core->libre = true;
         nuevo_core->job_asignado = NULL;
+        nuevo_core->dispatch_id = 0;
+      }
+      free(nombre);
 
+      // El HANDSHAKE_OK se envía ANTES de registrar al Core: apenas queda registrado el
+      // planificador de corto plazo puede mandarle EJECUTAR_JOB, y el Core todavía estaría
+      // esperando el HANDSHAKE_OK (lo confundiría con una respuesta de handshake inválida).
+      t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
+      enviar_paquete(respuesta, cliente_fd);
+      eliminar_paquete(respuesta);
+
+      if (nuevo_core != NULL) {
         pthread_mutex_lock(&mutex_lista_cores);
         list_add(lista_cores, nuevo_core);
         pthread_mutex_unlock(&mutex_lista_cores);
@@ -94,11 +110,6 @@ void *gestionar_conexiones(void *arg) {
         pthread_create(&hilo_core, NULL, atender_core, nuevo_core);
         pthread_detach(hilo_core);
       }
-      free(nombre);
-
-      t_paquete *respuesta = crear_paquete(HANDSHAKE_OK); 
-      enviar_paquete(respuesta, cliente_fd);
-      eliminar_paquete(respuesta);
       break;
     }
     default:
@@ -110,7 +121,13 @@ void *gestionar_conexiones(void *arg) {
   return NULL;
 }
 
+static pthread_mutex_t mutex_creacion = PTHREAD_MUTEX_INITIALIZER;
+
 void crear_job_y_encolar(char* path_script) {
+  // Lo pueden invocar el main y varios hilos de Core (INIT_JOB): se serializa para que
+  // el JID, la notificación a la Placa y el encolado en NEW mantengan el mismo orden.
+  pthread_mutex_lock(&mutex_creacion);
+
   t_job* nuevo_job = malloc(sizeof(t_job));
   nuevo_job->reloj = temporal_create();
   nuevo_job->tiempo_en_new = 0;
@@ -126,11 +143,14 @@ void crear_job_y_encolar(char* path_script) {
   memset(&nuevo_job->registros, 0, sizeof(t_registros));
   pthread_mutex_init(&nuevo_job->mutex_job, NULL);
 
-  // Notificamos a Placa para que registre y abra el archivo de instrucciones del Job
+  // Notificamos a Placa para que registre y cargue el archivo de instrucciones del Job.
+  // Se espera su respuesta: así el Job existe en la Placa antes de que un Core pueda pedir su FETCH.
   t_paquete* paquete_placa = crear_paquete(CREAR_JOB);
   agregar_a_paquete(paquete_placa, &nuevo_job->jid, sizeof(uint32_t));
   agregar_a_paquete(paquete_placa, nuevo_job->path_script, strlen(nuevo_job->path_script) + 1);
-  enviar_paquete(paquete_placa, fd_placa);
+  if (!placa_solicitar(paquete_placa)) {
+    log_error_seguro(logger, "La Placa no pudo crear el Job %u (%s)", nuevo_job->jid, nuevo_job->path_script);
+  }
   eliminar_paquete(paquete_placa);
 
   pthread_mutex_lock(&mutex_new);
@@ -139,6 +159,8 @@ void crear_job_y_encolar(char* path_script) {
 
   log_info(logger, "## (%d) Se crea el Job - Estado: NEW", nuevo_job->jid);
   sem_post(&sem_jobs_en_new);
+
+  pthread_mutex_unlock(&mutex_creacion);
 }
 
 void* planificador_largo_plazo(void* arg) {
@@ -177,19 +199,36 @@ t_core* obtener_core_libre() {
   return core_libre;
 }
 
+typedef struct {
+  t_core* core;
+  uint64_t dispatch_id;
+} t_args_quantum;
+
 void* planificador_corto_plazo(void* arg) {
   while (1) {
     sem_wait(&sem_jobs_en_ready);
     sem_wait(&sem_core_libre);
 
     pthread_mutex_lock(&mutex_ready);
-    t_job* job = list_remove(cola_ready, 0); 
+    t_job* job = list_remove(cola_ready, 0);
     pthread_mutex_unlock(&mutex_ready);
 
     pthread_mutex_lock(&mutex_lista_cores);
     t_core* core = obtener_core_libre();
+    if (core == NULL || job == NULL) {
+      // El Core se desconectó mientras tanto: el Job vuelve al frente de READY
+      pthread_mutex_unlock(&mutex_lista_cores);
+      if (job != NULL) {
+        pthread_mutex_lock(&mutex_ready);
+        list_add_in_index(cola_ready, 0, job);
+        pthread_mutex_unlock(&mutex_ready);
+        sem_post(&sem_jobs_en_ready);
+      }
+      continue;
+    }
     core->libre = false;
     core->job_asignado = job;
+    uint64_t dispatch_id = ++core->dispatch_id;
     pthread_mutex_unlock(&mutex_lista_cores);
 
     int64_t ahora = temporal_gettime(job->reloj);
@@ -207,13 +246,16 @@ void* planificador_corto_plazo(void* arg) {
     t_paquete* p = crear_paquete(EJECUTAR_JOB);
     agregar_a_paquete(p, &job->jid, sizeof(uint32_t));
     agregar_a_paquete(p, &job->registros, sizeof(t_registros));
-    
+
     enviar_paquete(p, core->socket);
     eliminar_paquete(p);
 
     if (strcmp(config_planificador->algoritmo_planificacion, "RR") == 0) {
+      t_args_quantum* args = malloc(sizeof(t_args_quantum));
+      args->core = core;
+      args->dispatch_id = dispatch_id;
       pthread_t hilo_quantum;
-      pthread_create(&hilo_quantum, NULL, temporizador_quantum, core);
+      pthread_create(&hilo_quantum, NULL, temporizador_quantum, args);
       pthread_detach(hilo_quantum);
     }
   }
@@ -221,13 +263,16 @@ void* planificador_corto_plazo(void* arg) {
 }
 
 void* temporizador_quantum(void* arg) {
-  t_core* core = (t_core*) arg;
-  t_job* job_actual = core->job_asignado;
-  
+  t_args_quantum* args = (t_args_quantum*) arg;
+  t_core* core = args->core;
+  uint64_t dispatch_id = args->dispatch_id;
+  free(args);
+
   usleep(config_planificador->rr_quantum * 1000);
 
   pthread_mutex_lock(&mutex_lista_cores);
-  if (!core->libre && core->job_asignado != NULL && core->job_asignado->jid == job_actual->jid) {
+  // Solo se interrumpe si el Core sigue con el MISMO despacho que armó este timer
+  if (!core->libre && core->job_asignado != NULL && core->dispatch_id == dispatch_id) {
     t_paquete* p = crear_paquete(INTERRUPCION_FIN_QUANTUM);
     enviar_paquete(p, core->socket);
     eliminar_paquete(p);

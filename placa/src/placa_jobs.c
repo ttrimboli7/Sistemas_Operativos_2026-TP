@@ -94,6 +94,15 @@ t_job *crear_job(uint32_t jid, char *path) {
 
     FILE *archivo = fopen(ruta, "r");
     if (archivo == NULL) {
+        // Fallback: el path puede venir relativo al directorio de trabajo
+        FILE *alt = fopen(path, "r");
+        if (alt != NULL) {
+            free(ruta);
+            ruta = strdup(path);
+            archivo = alt;
+        }
+    }
+    if (archivo == NULL) {
         pthread_mutex_unlock(&mutex_jobs);
         log_error_seguro(logger, "No se pudo abrir el archivo del Job %u: %s", jid, ruta);
         free(ruta);
@@ -111,8 +120,23 @@ t_job *crear_job(uint32_t jid, char *path) {
 
     job->jid = jid;
     job->archivo_instrucciones = ruta;
-    job->fp = archivo;
-    job->pc_actual = 0;
+    job->instrucciones = NULL;
+    job->cant_instrucciones = 0;
+
+    // Se carga todo el pseudocódigo para poder buscar por PC (JNZ puede saltar hacia atrás)
+    char *linea = NULL;
+    size_t capacidad = 0;
+    ssize_t leidos;
+    while ((leidos = getline(&linea, &capacidad, archivo)) >= 0) {
+        while (leidos > 0 && (linea[leidos - 1] == '\n' || linea[leidos - 1] == '\r')) {
+            linea[--leidos] = '\0';
+        }
+        job->instrucciones = realloc(job->instrucciones,
+                                     (job->cant_instrucciones + 1) * sizeof(char *));
+        job->instrucciones[job->cant_instrucciones++] = strdup(linea);
+    }
+    free(linea);
+    fclose(archivo);
 
     list_add(lista_jobs, job);
 
@@ -135,9 +159,10 @@ void finalizar_job(uint32_t jid) {
         if (job != NULL && job->jid == jid) {
             list_remove(lista_jobs, i);
 
-            if (job->fp != NULL) {
-                fclose(job->fp);
+            for (uint32_t k = 0; k < job->cant_instrucciones; k++) {
+                free(job->instrucciones[k]);
             }
+            free(job->instrucciones);
 
             free(job->archivo_instrucciones);
             free(job);
@@ -152,35 +177,20 @@ void finalizar_job(uint32_t jid) {
     log_warning_seguro(logger, "No existe el Job %u", jid);
 }
 
-char *obtener_instruccion(uint32_t jid) {
+char *obtener_instruccion(uint32_t jid, uint32_t pc) {
     pthread_mutex_lock(&mutex_jobs);
 
     t_job *job = buscar_job(jid);
-    if (job == NULL || job->fp == NULL) {
+    if (job == NULL || pc >= job->cant_instrucciones) {
         pthread_mutex_unlock(&mutex_jobs);
         return NULL;
     }
 
-    char *instruccion = NULL;
-    size_t capacidad = 0;
-    ssize_t leidos = getline(&instruccion, &capacidad, job->fp);
-
-    if (leidos < 0) {
-        free(instruccion);
-        pthread_mutex_unlock(&mutex_jobs);
-        return NULL;
-    }
-
-    job->pc_actual++;
-
-    while (leidos > 0 &&
-           (instruccion[leidos - 1] == '\n' )) {
-        instruccion[--leidos] = '\0';
-    }
+    char *instruccion = strdup(job->instrucciones[pc]);
 
     log_info_seguro(logger,
         "## JID: %u - Obtener instrucción: %u - Instrucción: %s",
-        jid, job->pc_actual - 1, instruccion);
+        jid, pc, instruccion);
 
     pthread_mutex_unlock(&mutex_jobs);
     return instruccion;

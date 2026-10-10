@@ -28,8 +28,8 @@ typedef struct {
 typedef struct {
     uint32_t jid; // ID del Job
     char *archivo_instrucciones; // Path al pseudocódigo con las instrucciones
-    FILE *fp; // Archivo para leer instrucciones
-    uint32_t pc_actual; // Program Counter
+    char **instrucciones; // Una entrada por línea del pseudocódigo
+    uint32_t cant_instrucciones;
 } t_job;
 
 extern t_placa_config *config_placa;

@@ -23,6 +23,7 @@ pthread_mutex_t mutex_exec;
 pthread_mutex_t mutex_block;
 pthread_mutex_t mutex_exit;
 pthread_mutex_t mutex_lista_cores;
+pthread_mutex_t mutex_placa = PTHREAD_MUTEX_INITIALIZER;
 
 sem_t sem_jobs_en_new;
 sem_t sem_jobs_en_ready;

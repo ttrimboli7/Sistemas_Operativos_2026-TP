@@ -63,6 +63,7 @@ typedef struct {
   uint32_t id_core;
   bool libre;
   t_job *job_asignado;
+  uint64_t dispatch_id; // Se incrementa en cada EJECUTAR_JOB: evita que un timer viejo interrumpa un despacho nuevo
 } t_core;
 
 extern t_planificador_config *config_planificador;
@@ -88,6 +89,7 @@ extern pthread_mutex_t mutex_exec;
 extern pthread_mutex_t mutex_block;
 extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_lista_cores;
+extern pthread_mutex_t mutex_placa;
 
 extern sem_t sem_jobs_en_new;
 extern sem_t sem_jobs_en_ready;
