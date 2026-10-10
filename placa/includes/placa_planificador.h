@@ -2,5 +2,8 @@
 #define PLACA_PLANIFICADOR_H_
 
 #include "globalPlaca.h"
+#include "placa_jobs.h"
+
+void* gestionar_planificador(void* arg);
 
 #endif

@@ -17,12 +17,24 @@ typedef struct {
 } t_placa_config;
 
 typedef struct {
-  int socket;
+  int socket_core;
   uint32_t id_core;
 } t_core;
+
+typedef struct {
+  int socket_planificador;
+} t_planificador;
+
+typedef struct {
+    uint32_t jid; // ID del Job
+    char *archivo_instrucciones; // Path al pseudocódigo con las instrucciones
+    FILE *fp; // Archivo para leer instrucciones
+    uint32_t pc_actual; // Program Counter
+} t_job;
 
 extern t_placa_config *config_placa;
 extern t_log *logger;
 extern int puerto_escucha_fd;
+extern t_list *lista_jobs;
 
 #endif

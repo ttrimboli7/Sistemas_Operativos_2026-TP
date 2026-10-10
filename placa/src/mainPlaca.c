@@ -7,20 +7,21 @@ int main(int argc, char *argv[]) {
   }
 
   iniciar_placa(argv[1]);
-
+  inicializar_jobs();
+  
   puerto_escucha_fd = iniciar_servidor(config_placa->puerto_escucha, logger);
   if (puerto_escucha_fd < 0) {
-    log_error(logger, "No se pudo levantar el servidor");
+    log_error_seguro(logger, "No se pudo levantar el servidor");
     return 1;
   }
 
-  log_info(logger, "Placa escuchando en puerto %s",
+  log_info_seguro(logger, "Placa escuchando en puerto %s",
            config_placa->puerto_escucha);
 
   while (1) {
     int cliente_fd = esperar_cliente(puerto_escucha_fd, logger);
     if (cliente_fd < 0) {
-      log_error(logger, "Error al aceptar cliente");
+      log_error_seguro(logger, "Error al aceptar cliente");
       continue;
     }
 
@@ -47,17 +48,33 @@ void *gestionar_conexiones(void *arg) {
     uint32_t size_dato;
     void *dato = extraer_dato(p, &size_dato);
     char *nombre = (char *)dato;
-    log_info(logger, "## Módulo: %s", nombre);
+    log_info_seguro(logger, "## Módulo: %s", nombre);
 
     if (strcmp(nombre, "CORE") == 0) {
+      // Se supone que después del nombre del módulo viene el ID en el paquete
+      int offset = 0;
+      offset += size_dato;
+      uint32_t id_core;
+      memcpy(&id_core, p->buffer->stream + offset, sizeof(uint32_t));
+      offset += sizeof(uint32_t);
+
       t_core *nuevo_core = malloc(sizeof(t_core));
-      nuevo_core->socket = cliente_fd;
-      nuevo_core->id_core = 0;
+      nuevo_core->socket_core = cliente_fd;
+      nuevo_core->id_core = id_core;
 
       pthread_t hilo_core;
       pthread_create(&hilo_core, NULL, gestionar_core, nuevo_core);
       pthread_detach(hilo_core);
     }
+    else if (strcmp(nombre, "PLANIFICADOR") == 0) {
+      t_planificador *planificador = malloc(sizeof(t_planificador));
+      planificador->socket_planificador = cliente_fd;
+
+      pthread_t hilo_pĺanificador;
+      pthread_create(&hilo_pĺanificador, NULL, gestionar_planificador, planificador);
+      pthread_detach(hilo_pĺanificador);
+    }
+    
     free(dato);
     t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
     enviar_paquete(respuesta, cliente_fd);
