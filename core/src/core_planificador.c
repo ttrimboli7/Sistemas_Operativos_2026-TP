@@ -1,4 +1,5 @@
 #include "core_planificador.h"
+#include "jobInterpreter.h"
 
 int conectar_y_handshake_planificador(void) {
   int socket = crear_conexion(config_core->ip_planificador,
@@ -11,6 +12,7 @@ int conectar_y_handshake_planificador(void) {
 
   t_paquete *paquete = crear_paquete(HANDSHAKE);
   agregar_a_paquete(paquete, "CORE", strlen("CORE") + 1);
+  agregar_a_paquete(paquete, &id_core, sizeof(uint32_t));
   enviar_paquete(paquete, socket);
   eliminar_paquete(paquete);
 
@@ -28,6 +30,20 @@ int conectar_y_handshake_planificador(void) {
   return socket;
 }
 
+typedef struct {
+  uint32_t jid;
+  t_registros registros;
+} t_args_ejecucion;
+
+// El ciclo de instrucción corre en su propio hilo para que atender_planificador siga
+// leyendo el socket y pueda recibir la INTERRUPCION_FIN_QUANTUM mientras se ejecuta.
+static void *ejecutar_job(void *arg) {
+  t_args_ejecucion *a = (t_args_ejecucion *)arg;
+  iniciar_ciclo_instruccion(a->jid, a->registros);
+  free(a);
+  return NULL;
+}
+
 void *atender_planificador(void *arg) {
   while (1) {
     t_paquete *p = recibir_paquete(fd_planificador);
@@ -37,11 +53,50 @@ void *atender_planificador(void *arg) {
       return NULL;
     }
 
+    uint32_t size;
     switch (p->operacion) {
+      case EJECUTAR_JOB: {
+        uint32_t *jid_ptr = (uint32_t *)extraer_dato(p, &size);
+        t_registros *registros = (t_registros *)extraer_dato(p, &size);
+        
+        uint32_t jid = *jid_ptr;
+        free(jid_ptr);
 
-    default:
-      log_warning(logger, "Operación desconocida: %d", p->operacion);
-      break;
+        log_info(logger, "## Ejecutando Job ID: %u", jid);
+
+        // Se limpia la interrupción ACÁ (en el hilo lector) y no en el hilo de ejecución:
+        // así una interrupción del NUEVO despacho nunca se pisa con este reset.
+        pthread_mutex_lock(&mutex_estado);
+        hay_interrupcion = false;
+        pthread_mutex_unlock(&mutex_estado);
+
+        t_args_ejecucion *args = malloc(sizeof(t_args_ejecucion));
+        args->jid = jid;
+        args->registros = *registros;
+        free(registros);
+
+        pthread_t hilo_ejecucion;
+        pthread_create(&hilo_ejecucion, NULL, ejecutar_job, args);
+        pthread_detach(hilo_ejecucion);
+        break;
+      }
+
+      case OK: {
+        // Respuesta a una syscall no bloqueante (INIT_JOB): despierta al hilo de ejecución
+        sem_post(&sem_respuesta_planificador);
+        break;
+      }
+
+      case INTERRUPCION_FIN_QUANTUM: {
+        pthread_mutex_lock(&mutex_estado);
+        hay_interrupcion = true;
+        pthread_mutex_unlock(&mutex_estado);
+        break;
+      }
+
+      default:
+        log_warning(logger, "Operación desconocida: %d", p->operacion);
+        break;
     }
 
     eliminar_paquete(p);

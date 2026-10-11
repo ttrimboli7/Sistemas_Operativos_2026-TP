@@ -16,7 +16,7 @@ void *gestionar_core(void *arg) {
 
     switch (p->operacion) {
       case OBTENER_INSTRUCCION: {
-         uint32_t jid_size = 0;
+        uint32_t jid_size = 0;
         void *jid_data = extraer_dato(p, &jid_size);
 
         if (jid_data == NULL || jid_size != sizeof(uint32_t)) {
@@ -26,29 +26,34 @@ void *gestionar_core(void *arg) {
         }
 
         uint32_t jid;
-        memcpy(&jid, jid_data, sizeof(jid));
+        memcpy(&jid, jid_data, sizeof(uint32_t));
         free(jid_data);
 
-        char *instruccion = obtener_instruccion(jid);
-        if (instruccion == NULL) {
-          log_error_seguro(logger,
-                           "No se pudo obtener una instrucción para el JID %u",
-                           jid);
+        uint32_t pc_size = 0;
+        void *pc_data = extraer_dato(p, &pc_size);
+        if (pc_data == NULL || pc_size != sizeof(uint32_t)) {
+          log_error_seguro(logger, "Paquete OBTENER_INSTRUCCION sin PC");
+          free(pc_data);
           break;
         }
+        uint32_t pc;
+        memcpy(&pc, pc_data, sizeof(uint32_t));
+        free(pc_data);
 
-        t_paquete *respuesta = crear_paquete(OBTENER_INSTRUCCION_OK);
-        agregar_a_paquete(respuesta, instruccion, strlen(instruccion) + 1);
-        enviar_paquete(respuesta, core->socket_core);
-        eliminar_paquete(respuesta);
-        free(instruccion);
-        break;
-       }
+        usleep(config_placa->retardo_memoria * 1000);
 
-      default:
-        log_warning_seguro(logger, "Operación desconocida de Core-%u: %d",
-                         core->id_core, p->operacion);
+        char *instruccion = obtener_instruccion(jid, pc);
+        if (instruccion) {
+          t_paquete *respuesta = crear_paquete(OBTENER_INSTRUCCION_OK);
+          agregar_a_paquete(respuesta, instruccion, strlen(instruccion) + 1);
+          enviar_paquete(respuesta, core->socket_core);
+          eliminar_paquete(respuesta);
+          free(instruccion);
+        } else {
+          log_error_seguro(logger, "Error al obtener la instrucción para JID: %u - PC: %u", jid, pc);
+        }
         break;
+      }
     }
 
     eliminar_paquete(p);

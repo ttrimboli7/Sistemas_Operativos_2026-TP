@@ -25,8 +25,10 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
+    int *fd_arg = malloc(sizeof(int));
+    *fd_arg = cliente_fd;
     pthread_t hilo;
-    pthread_create(&hilo, NULL, gestionar_conexiones, &cliente_fd);
+    pthread_create(&hilo, NULL, gestionar_conexiones, fd_arg);
     pthread_detach(hilo);
   }
 
@@ -35,6 +37,7 @@ int main(int argc, char *argv[]) {
 
 void *gestionar_conexiones(void *arg) {
   int cliente_fd = *(int *)arg;
+  free(arg);
 
   t_paquete *p = recibir_paquete(cliente_fd);
   if (!p) {
@@ -51,12 +54,11 @@ void *gestionar_conexiones(void *arg) {
     log_info_seguro(logger, "## Módulo: %s", nombre);
 
     if (strcmp(nombre, "CORE") == 0) {
-      // Se supone que después del nombre del módulo viene el ID en el paquete
-      int offset = 0;
-      offset += size_dato;
-      uint32_t id_core;
-      memcpy(&id_core, p->buffer->stream + offset, sizeof(uint32_t));
-      offset += sizeof(uint32_t);
+      // extraer_dato() ya consumió el nombre del buffer: el ID es el siguiente dato
+      uint32_t size_id = 0;
+      uint32_t *id_ptr = (uint32_t *)extraer_dato(p, &size_id);
+      uint32_t id_core = (id_ptr != NULL && size_id == sizeof(uint32_t)) ? *id_ptr : 0;
+      free(id_ptr);
 
       t_core *nuevo_core = malloc(sizeof(t_core));
       nuevo_core->socket_core = cliente_fd;

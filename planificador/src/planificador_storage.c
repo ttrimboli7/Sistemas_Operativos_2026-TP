@@ -1,27 +1,26 @@
 #include "planificador_storage.h"
+#include <string.h>
 
-void conectar_storage() {
-  fd_storage = crear_conexion(config_planificador->ip_storage,
-                              config_planificador->puerto_storage, logger);
+void conectar_storage(){
+    fd_storage = crear_conexion(config_planificador->ip_storage, config_planificador->puerto_storage, logger);
 
-  if (fd_storage < 0) {
-    log_error(logger, "No se pudo conectar con Storage");
-    return;
-  }
+    if(fd_storage < 0){
+        log_error_seguro(logger, "No se pudo conectar con Storage");
+        exit(EXIT_FAILURE);
+    }
 
-  t_paquete *paquete = crear_paquete(HANDSHAKE);
-  agregar_a_paquete(paquete, "PLANIFICADOR", strlen("PLANIFICADOR") + 1);
-  enviar_paquete(paquete, fd_storage);
-  eliminar_paquete(paquete);
+    t_paquete *hs = crear_paquete(HANDSHAKE);
+    agregar_a_paquete(hs, "PLANIFICADOR", strlen("PLANIFICADOR") + 1);
+    enviar_paquete(hs, fd_storage);
+    eliminar_paquete(hs);
 
-  t_paquete *respuesta = recibir_paquete(fd_storage);
-  if (respuesta && respuesta->operacion == HANDSHAKE_OK) {
-    log_info(logger, "Conectado a Storage");
-  } else {
-    log_error(logger, "Handshake rechazado por Storage");
-    liberar_conexion(fd_storage, logger);
-    fd_storage = -1;
-  }
-  if (respuesta)
-    eliminar_paquete(respuesta);
+    t_paquete *resp = recibir_paquete(fd_storage);
+    if(!resp || resp->operacion != HANDSHAKE_OK){
+        log_error_seguro(logger, "Handshake rechazado por el Storage");
+        if(resp) eliminar_paquete(resp);
+        exit(EXIT_FAILURE);
+    }
+    eliminar_paquete(resp);
+
+    log_info_seguro(logger, "Conectado a Storage");
 }

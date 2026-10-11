@@ -1,28 +1,31 @@
 #ifndef CODIGO_OPERACION_H_
 #define CODIGO_OPERACION_H_
 
-// Mensaje de control
 #define DESCONEXION -1
 
 typedef enum {
-  // ── Comunes ──────────────────────────
+  //  Comunes 
   MENSAJE,
   OK,
   ERROR,
   HANDSHAKE,
   HANDSHAKE_OK,
 
-  // ── Planificador ↔ Core ──────────────
-
-  // ── Planificador ↔ Placa ─────────────
-  CREAR_JOB,
-  FINALIZAR_JOB,
-
-  // ── Core ↔ Placa ─────────────────────
+  //  Planificador con Core 
+  EJECUTAR_JOB,
+  INTERRUPCION_FIN_QUANTUM,
+  CONTEXTO_ACTUALIZADO,      // Cuando el Core devuelve el Job por Syscall o Fin
+  SYSCALL_INIT_JOB,          // Syscall no bloqueante para crear nuevo Job
+  
+  //  Core con Placa
   OBTENER_INSTRUCCION,
   OBTENER_INSTRUCCION_OK,
 
-  // ── Planificador ↔ Storage ───────────
+  //  Planificador con Placa
+  CREAR_JOB,
+  FINALIZAR_JOB,
+
+  //  Planificador con Storage 
   SAVE_CHECKPOINT,
   LOAD_CHECKPOINT,
   DELETE_CHECKPOINT,
