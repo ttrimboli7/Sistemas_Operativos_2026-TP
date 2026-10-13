@@ -3,8 +3,8 @@
     {
       "name": "Linux",
       "includePath": [
-        "${workspaceFolder}/include",
-        "${workspaceFolder}/../utils/include"
+        "${workspaceFolder}/includes",
+        "${workspaceFolder}/../utils/includes"
       ],
       "defines": [],
       "compilerPath": "/usr/bin/gcc",
