@@ -1,5 +1,37 @@
-#include "fileSystem.h"
+##include "fileSystem.h"
 #include "globalStorage.h"
+
+    /**
+     * Cantidad de bloques que ocupa la tabla FAT en el volumen.
+     *
+     * @return  Bloques reservados para la FAT: ceil(cant_bloques*4 /
+     * tam_bloque).
+     */
+    int bloques_fat(void) {
+  int fat_bytes = fs.superbloque->cant_bloques * sizeof(uint32_t);
+  return (fat_bytes + fs.superbloque->tam_bloque - 1) /
+         fs.superbloque->tam_bloque;
+}
+
+/**
+ * Primer bloque de datos del volumen. Los anteriores son superbloque,
+ * FAT y directorio.
+ *
+ * @return  Número del primer bloque asignable a datos.
+ */
+int primer_bloque_datos(void) {
+  return 1 + bloques_fat() + fs.superbloque->bloques_directorio;
+}
+
+/**
+ * Offset en bytes de un bloque dentro de volumen.bin.
+ *
+ * @param nro_bloque  Número de bloque.
+ * @return            Offset desde el inicio del archivo.
+ */
+int offset_bloque(int nro_bloque) {
+  return nro_bloque * fs.superbloque->tam_bloque;
+}
 
 /**
  * Inicializa el filesystem. Si volumen.bin no existe, lo formatea.
@@ -11,17 +43,20 @@ void iniciar_filesystem(t_storage_config *config) {
   char *ruta = string_from_format("%s/volumen.bin", config->path_storage);
   fs.ruta_volumen = strdup(ruta);
 
-  fs.volumen = fopen(ruta, "rb");
-  if (!(fs.volumen)) {
+  FILE *probe = fopen(ruta, "rb");
+  if (!probe) {
     formatear_volumen(ruta, config);
+  } else {
+    fclose(probe);
   }
   leer_volumen(ruta, config);
   free(ruta);
 }
 
 /**
- * Crea volumen.bin desde cero: superbloque, FAT y directorio vacíos.
- * Padding de superbloque y FAT con ceros.
+ * Crea volumen.bin desde cero: superbloque (dentro del bloque 0),
+ * FAT con las regiones administrativas reservadas y directorio vacío.
+ * La FAT se completa con padding de ceros hasta el borde de bloque.
  *
  * @param ruta    Ruta completa de volumen.bin
  * @param config  Configuración del Storage
@@ -38,34 +73,34 @@ void formatear_volumen(char *ruta, t_storage_config *config) {
   }
   mkdir(tmp, 0777);
   free(tmp);
+
   fs.volumen = fopen(ruta, "wb");
   if (!fs.volumen) {
     error_show("No se pudo crear volumen.bin");
     exit(EXIT_FAILURE);
   }
 
+  fs.superbloque = malloc(sizeof(t_superbloque));
+  strcpy(fs.superbloque->firma, "FAT32_TRAIN");
+  fs.superbloque->tam_bloque = config->tam_bloque;
+  fs.superbloque->cant_bloques = config->cant_bloques;
+  fs.superbloque->bloques_directorio = config->bloques_directorio;
+
   void *bloque_cero = calloc(1, config->tam_bloque);
+  memcpy(bloque_cero, fs.superbloque, sizeof(t_superbloque));
   fwrite(bloque_cero, 1, config->tam_bloque, fs.volumen);
   free(bloque_cero);
 
-  t_superbloque superbloque;
-  strcpy(superbloque.firma, "FAT32_TRAIN");
-  superbloque.tam_bloque = config->tam_bloque;
-  superbloque.cant_bloques = config->cant_bloques;
-  superbloque.bloques_directorio = config->bloques_directorio;
-  fwrite(&superbloque, sizeof(t_superbloque), 1, fs.volumen);
-
   uint32_t *fat = calloc(config->cant_bloques, sizeof(uint32_t));
-  int bloques_reservados = 1 + config->bloques_directorio;
-  for (int i = 0; i < bloques_reservados; i++) {
+  int inicio_datos = primer_bloque_datos();
+  for (int i = 0; i < inicio_datos; i++) {
     fat[i] = 0x0FFFFFFE;
   }
   fwrite(fat, sizeof(uint32_t), config->cant_bloques, fs.volumen);
   free(fat);
 
   int fat_bytes = config->cant_bloques * sizeof(uint32_t);
-  int bloques_fat = (fat_bytes + config->tam_bloque - 1) / config->tam_bloque;
-  int bytes_total_fat = bloques_fat * config->tam_bloque;
+  int bytes_total_fat = bloques_fat() * config->tam_bloque;
   if (bytes_total_fat > fat_bytes) {
     int padding = bytes_total_fat - fat_bytes;
     void *ceros = calloc(1, padding);
@@ -77,40 +112,45 @@ void formatear_volumen(char *ruta, t_storage_config *config) {
                       sizeof(t_entrada_directorio);
   t_entrada_directorio *dir =
       calloc(cant_entradas, sizeof(t_entrada_directorio));
-
   fwrite(dir, sizeof(t_entrada_directorio), cant_entradas, fs.volumen);
   free(dir);
+
+  fclose(fs.volumen);
 }
 
 /**
- * Lee volumen.bin y carga superbloque, FAT y directorio en memoria (fs).
- * Verifica la firma "FAT32_TRAIN".
+ * Abre volumen.bin y carga superbloque, FAT y directorio en memoria.
+ * Verifica la firma "FAT32_TRAIN". Si no coincide, aborta el módulo.
  *
  * @param ruta    Ruta completa de volumen.bin
  * @param config  Configuración del Storage
  */
 void leer_volumen(char *ruta, t_storage_config *config) {
-  fs.volumen = fopen(ruta, "rb");
+  fs.volumen = fopen(ruta, "r+b");
+  if (!fs.volumen) {
+    error_show("No se pudo abrir volumen.bin");
+    exit(EXIT_FAILURE);
+  }
 
-  fs.superbloque = NULL;
-  fs.fat = NULL;
-  fs.directorios = NULL;
-
+  if (fs.superbloque)
+    free(fs.superbloque);
   fs.superbloque = malloc(sizeof(t_superbloque));
   fread(fs.superbloque, sizeof(t_superbloque), 1, fs.volumen);
 
   if (strcmp(fs.superbloque->firma, "FAT32_TRAIN") != 0) {
-    fclose(fs.volumen);
-    free(fs.superbloque);
-    return;
+    error_show("Volumen inválido: firma FAT32_TRAIN no encontrada");
+    exit(EXIT_FAILURE);
   }
 
   fs.fat = malloc(config->cant_bloques * sizeof(uint32_t));
+  fseek(fs.volumen, offset_bloque(1), SEEK_SET);
   fread(fs.fat, sizeof(uint32_t), config->cant_bloques, fs.volumen);
 
-  int cant_entradas = (config->bloques_directorio * config->tam_bloque) /
-                      sizeof(t_entrada_directorio);
+  int cant_entradas =
+      (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
+      sizeof(t_entrada_directorio);
   fs.directorios = malloc(cant_entradas * sizeof(t_entrada_directorio));
+  fseek(fs.volumen, offset_bloque(1 + bloques_fat()), SEEK_SET);
   fread(fs.directorios, sizeof(t_entrada_directorio), cant_entradas,
         fs.volumen);
 }
@@ -142,7 +182,7 @@ int buscar_entrada_libre() {
  * @note             Caller debe hacer free() del array devuelto.
  */
 int *buscar_bloques_libres(int data_size) {
-  int primer_bloque_datos = 1 + fs.superbloque->bloques_directorio;
+  int primer_datos = primer_bloque_datos();
   int cant_bloques =
       (data_size + fs.superbloque->tam_bloque - 1) / fs.superbloque->tam_bloque;
   int *bloques_encontrados = malloc(cant_bloques * sizeof(int));
@@ -151,7 +191,7 @@ int *buscar_bloques_libres(int data_size) {
   }
   int count = 0;
 
-  for (int i = primer_bloque_datos; i < fs.superbloque->cant_bloques; i++) {
+  for (int i = primer_datos; i < fs.superbloque->cant_bloques; i++) {
     if (fs.fat[i] == 0) {
       bloques_encontrados[count] = i;
       count++;
@@ -227,26 +267,23 @@ void actualizar_directorio(int entrada, char *nombre, int tamanio,
 }
 
 /**
- * Guarda la FAT completa de memoria a volumen.bin (después del superbloque).
+ * Guarda la FAT completa de memoria a volumen.bin (bloque 1).
  */
 void guardar_fat_a_disco() {
-  int offset = fs.superbloque->tam_bloque;
-  fseek(fs.volumen, offset, SEEK_SET);
+  fseek(fs.volumen, offset_bloque(1), SEEK_SET);
   fwrite(fs.fat, sizeof(uint32_t), fs.superbloque->cant_bloques, fs.volumen);
   fflush(fs.volumen);
 }
 
 /**
  * Guarda el directorio completo de memoria a volumen.bin
- * (después del superbloque y la FAT).
+ * (bloque 1 + bloques de la FAT).
  */
 void guardar_directorio_a_disco() {
-  int offset = fs.superbloque->tam_bloque +
-               fs.superbloque->cant_bloques * sizeof(uint32_t);
+  fseek(fs.volumen, offset_bloque(1 + bloques_fat()), SEEK_SET);
   int cant_entradas =
       (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
       sizeof(t_entrada_directorio);
-  fseek(fs.volumen, offset, SEEK_SET);
   fwrite(fs.directorios, sizeof(t_entrada_directorio), cant_entradas,
          fs.volumen);
   fflush(fs.volumen);

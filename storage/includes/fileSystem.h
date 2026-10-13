@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 
 typedef struct {
-  char firma[12];
+  char firma[11];
   uint32_t tam_bloque;
   uint32_t cant_bloques;
   uint32_t bloques_directorio;
