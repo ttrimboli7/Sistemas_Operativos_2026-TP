@@ -1,13 +1,13 @@
-##include "fileSystem.h"
+#include "fileSystem.h"
 #include "globalStorage.h"
 
-    /**
-     * Cantidad de bloques que ocupa la tabla FAT en el volumen.
-     *
-     * @return  Bloques reservados para la FAT: ceil(cant_bloques*4 /
-     * tam_bloque).
-     */
-    int bloques_fat(void) {
+/**
+ * Cantidad de bloques que ocupa la tabla FAT en el volumen.
+ *
+ * @return  Bloques reservados para la FAT: ceil(cant_bloques*4 /
+ * tam_bloque).
+ */
+int bloques_fat(void) {
   int fat_bytes = fs.superbloque->cant_bloques * sizeof(uint32_t);
   return (fat_bytes + fs.superbloque->tam_bloque - 1) /
          fs.superbloque->tam_bloque;
