@@ -28,6 +28,10 @@ typedef struct {
   FILE *volumen;
 } t_filesystem;
 
+int bloques_fat(void);
+int primer_bloque_datos(void);
+int offset_bloque(int nro_bloque);
+
 void iniciar_filesystem(t_storage_config *config);
 void formatear_volumen(char *ruta, t_storage_config *config);
 void leer_volumen(char *ruta, t_storage_config *config);
