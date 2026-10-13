@@ -81,7 +81,7 @@ void formatear_volumen(char *ruta, t_storage_config *config) {
   }
 
   fs.superbloque = malloc(sizeof(t_superbloque));
-  strcpy(fs.superbloque->firma, "FAT32_TRAIN");
+  memcpy(fs.superbloque->firma, "FAT32_TRAIN", 11);
   fs.superbloque->tam_bloque = config->tam_bloque;
   fs.superbloque->cant_bloques = config->cant_bloques;
   fs.superbloque->bloques_directorio = config->bloques_directorio;
@@ -137,7 +137,7 @@ void leer_volumen(char *ruta, t_storage_config *config) {
   fs.superbloque = malloc(sizeof(t_superbloque));
   fread(fs.superbloque, sizeof(t_superbloque), 1, fs.volumen);
 
-  if (strcmp(fs.superbloque->firma, "FAT32_TRAIN") != 0) {
+  if (memcmp(fs.superbloque->firma, "FAT32_TRAIN", 11) != 0) {
     error_show("Volumen inválido: firma FAT32_TRAIN no encontrada");
     exit(EXIT_FAILURE);
   }
