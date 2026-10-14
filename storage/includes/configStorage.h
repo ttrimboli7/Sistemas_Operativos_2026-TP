@@ -2,6 +2,7 @@
 #define CONFIG_STORAGE_H_
 
 #include <commons/config.h>
+#include <commons/error.h>
 #include <stdlib.h>
 #include <string.h>
 

@@ -8,7 +8,16 @@
  */
 t_storage_config *crear_config(const char *ruta) {
   t_config *cfg = config_create((char *)ruta);
+  if (cfg == NULL) {
+    error_show("El archivo no existe o no se pudo leer");
+    return NULL;
+  }
+
   t_storage_config *config = malloc(sizeof(t_storage_config));
+  if (config == NULL) {
+    config_destroy(cfg);
+    return NULL;
+  }
 
   config->puerto_escucha = config_get_int_value(cfg, "PUERTO_ESCUCHA");
   config->log_level = strdup(config_get_string_value(cfg, "LOG_LEVEL"));

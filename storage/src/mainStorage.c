@@ -7,14 +7,28 @@ int main(int argc, char *argv[]) {
   }
 
   t_storage_config *config = crear_config(argv[1]);
+  if (config == NULL) {
+    fprintf(stderr, "Error: No se pudo cargar el archivo de configuración.\n");
+    return 1;
+  }
 
   logger = log_create("storage.log", "STORAGE", true,
                       log_level_from_string(config->log_level));
 
   iniciar_filesystem(config);
 
-  int fd_servidor =
-      iniciar_servidor(string_itoa(config->puerto_escucha), logger);
+  char *puerto_str = string_itoa(config->puerto_escucha);
+  int fd_servidor = iniciar_servidor(puerto_str, logger);
+  free(puerto_str);
+
+  if (fd_servidor == -1) {
+    log_error(logger, "Fallo al inicar el servidor. Saliendo...");
+    destruir_config(config);
+    log_destroy(logger);
+    exit(EXIT_FAILURE);
+  }
+
+  log_info(logger, "Storage listo para recibir conexiones...");
 
   while (1) {
     int fd_cliente = esperar_cliente(fd_servidor, logger);
@@ -28,5 +42,8 @@ int main(int argc, char *argv[]) {
     pthread_detach(th);
   }
 
+  // (Opcional por si el while se rompe en el futuro)
+  destruir_config(config);
+  log_destroy(logger);
   return 0;
 }
