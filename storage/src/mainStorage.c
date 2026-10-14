@@ -30,8 +30,15 @@ int main(int argc, char *argv[]) {
 
   log_info(logger, "Storage listo para recibir conexiones...");
 
+  pthread_t th_consola;
+  pthread_create(&th_consola, NULL, consola, NULL);
+  pthread_detach(th_consola);
+
   while (1) {
     int fd_cliente = esperar_cliente(fd_servidor, logger);
+    if (fd_cliente == -1) {
+      continue;
+    }
 
     t_hilo_args *args = malloc(sizeof(t_hilo_args));
     args->fd = fd_cliente;

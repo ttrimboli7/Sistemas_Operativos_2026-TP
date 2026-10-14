@@ -35,13 +35,13 @@ void *consola(void *arg) {
           }
         }
         if (!hay)
-          log_infologger, "Directorio vacío");
+          log_info(logger, "Directorio vacío");
       } else {
         log_warning(logger, "Comando no reconocido: %s", partes[0]);
       }
       pthread_mutex_unlock(&mutex_fs);
 
-      string_array_destroy(partes)
+      string_array_destroy(partes);
     }
     free(linea);
   }
