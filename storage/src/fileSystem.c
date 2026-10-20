@@ -34,6 +34,15 @@ int offset_bloque(int nro_bloque) {
 }
 
 /**
+ * Delay de un tiempo de acceso a bloque
+ */
+void acceso_a_bloque(void) { usleep(fs.retardo_acceso_bloque * 1000); }
+
+int bloque_fat_de_entrada(int entrada) {
+  return (entrada * sizeof(uint32_t)) / fs.superbloque->tam_bloque;
+}
+
+/**
  * Inicializa el filesystem. Si volumen.bin no existe, lo formatea.
  * Si existe, lo lee y carga en memoria.
  *
@@ -42,6 +51,8 @@ int offset_bloque(int nro_bloque) {
 void iniciar_filesystem(t_storage_config *config) {
   char *ruta = string_from_format("%s/volumen.bin", config->path_storage);
   fs.ruta_volumen = strdup(ruta);
+
+  fs.retardo_acceso_bloque = config->retardo_acceso_bloque;
 
   FILE *probe = fopen(ruta, "rb");
   if (!probe) {
@@ -132,6 +143,7 @@ void leer_volumen(char *ruta, t_storage_config *config) {
     exit(EXIT_FAILURE);
   }
 
+  acceso_a_bloque();
   if (fs.superbloque)
     free(fs.superbloque);
   fs.superbloque = malloc(sizeof(t_superbloque));
@@ -143,6 +155,9 @@ void leer_volumen(char *ruta, t_storage_config *config) {
   }
 
   fs.fat = malloc(config->cant_bloques * sizeof(uint32_t));
+  for (int b = 0; b < bloques_fat(); b++) {
+    acceso_a_bloque();
+  }
   fseek(fs.volumen, offset_bloque(1), SEEK_SET);
   fread(fs.fat, sizeof(uint32_t), config->cant_bloques, fs.volumen);
 
@@ -150,6 +165,9 @@ void leer_volumen(char *ruta, t_storage_config *config) {
       (fs.superbloque->bloques_directorio * fs.superbloque->tam_bloque) /
       sizeof(t_entrada_directorio);
   fs.directorios = malloc(cant_entradas * sizeof(t_entrada_directorio));
+  for (int b = 0; b < fs.superbloque->bloques_directorio; b++) {
+    acceso_a_bloque();
+  }
   fseek(fs.volumen, offset_bloque(1 + bloques_fat()), SEEK_SET);
   fread(fs.directorios, sizeof(t_entrada_directorio), cant_entradas,
         fs.volumen);
@@ -190,8 +208,14 @@ int *buscar_bloques_libres(int data_size) {
     return NULL;
   }
   int count = 0;
+  int bloque_anterior = -1;
 
   for (int i = primer_datos; i < fs.superbloque->cant_bloques; i++) {
+    if (bloque_fat_de_entrada(i) != bloque_anterior) {
+      acceso_a_bloque();
+      bloque_anterior = bloque_fat_de_entrada(i);
+    }
+    log_info(logger, "## Acceso FAT - Entrada: %d - Valor: 0x%X", i, fs.fat[i]);
     if (fs.fat[i] == 0) {
       bloques_encontrados[count] = i;
       count++;
@@ -211,19 +235,23 @@ int *buscar_bloques_libres(int data_size) {
 
 /**
  * Escribe datos del checkpoint a los bloques correspondientes en volumen.bin.
- *
+ * @param nombre       Nombre del checkpoint.
  * @param data         Puntero a los datos a escribir.
  * @param data_size    Cantidad de bytes a escribir.
  * @param bloques      Array con los índices de bloques asignados.
  * @param cant_bloques Cantidad de bloques en el array.
  */
-void escribir_bloques(void *data, int data_size, int *bloques,
+void escribir_bloques(char *nombre, void *data, int data_size, int *bloques,
                       int cant_bloques) {
   int bytes_escritos = 0;
   int tam_bloque = fs.superbloque->tam_bloque;
 
   for (int i = 0; i < cant_bloques; i++) {
-    int offset = bloques[i] * tam_bloque;
+    acceso_a_bloque();
+    log_info(logger, "## Acceso Bloque - Checkpoint: %s - Bloque: %d", nombre,
+             bloques[i]);
+
+    int offset = offset_bloque(bloques[i]);
     int bytes_a_escribir = data_size - bytes_escritos;
     if (bytes_a_escribir > tam_bloque) {
       bytes_a_escribir = tam_bloque;
@@ -243,10 +271,26 @@ void escribir_bloques(void *data, int data_size, int *bloques,
  * @param cant_bloques Cantidad de bloques.
  */
 void actualizar_fat(int *bloques, int cant_bloques) {
+  int bloque_anterior = -1;
+
   for (int i = 0; i < cant_bloques - 1; i++) {
-    fs.fat[bloques[i]] = bloques[i + 1];
+    int entrada = bloques[i];
+    if (bloque_fat_de_entrada(entrada) != bloque_anterior) {
+      acceso_a_bloque();
+      bloque_anterior = bloque_fat_de_entrada(entrada);
+    }
+    log_info(logger, "## Acceso FAT - Entrada: %d - Valor: 0x%X", entrada,
+             bloques[i + 1]);
+    fs.fat[entrada] = bloques[i + 1];
   }
-  fs.fat[bloques[cant_bloques - 1]] = 0x0FFFFFFF;
+
+  int ultima = bloques[cant_bloques - 1];
+  if (bloque_fat_de_entrada(ultima) != bloque_anterior) {
+    acceso_a_bloque();
+  }
+  log_info(logger, "## Acceso FAT - Entrada: %d - Valor: 0x%X", ultima,
+           0x0FFFFFFF);
+  fs.fat[ultima] = 0x0FFFFFFF;
 }
 
 /**
@@ -259,6 +303,7 @@ void actualizar_fat(int *bloques, int cant_bloques) {
  */
 void actualizar_directorio(int entrada, char *nombre, int tamanio,
                            int bloque_inicial) {
+  acceso_a_bloque();
   fs.directorios[entrada].estado = 1;
   strncpy(fs.directorios[entrada].nombre, nombre, 22);
   fs.directorios[entrada].nombre[22] = '\0';
@@ -316,9 +361,17 @@ int buscar_checkpoint(char *name) {
  */
 void liberar_bloques_checkpoint(int entrada) {
   uint32_t bloque_actual = fs.directorios[entrada].bloque_inicial;
+  int bloque_anterior = -1;
+
   while (bloque_actual != 0x0FFFFFFF && bloque_actual != 0) {
-    uint32_t siguiente_bloque = fs.fat[bloque_actual];
-    fs.fat[bloque_actual] = 0;
+    int actual = bloque_actual;
+    if (bloque_fat_de_entrada(actual) != bloque_anterior) {
+      acceso_a_bloque();
+      bloque_anterior = bloque_fat_de_entrada(actual);
+    }
+    uint32_t siguiente_bloque = fs.fat[actual];
+    log_info(logger, "## Acceso FAT - Entrada: %d - Valor: 0x%X", actual, 0);
+    fs.fat[actual] = 0;
     bloque_actual = siguiente_bloque;
   }
 }
@@ -335,6 +388,8 @@ void liberar_bloques_checkpoint(int entrada) {
  * espacio).
  */
 int guardar_checkpoint(char *name, void *data, int data_size) {
+  log_info(logger, "##Solicitud [Guardar] Checkpoint: %s", name);
+
   int entrada;
   int entrada_existente = buscar_checkpoint(name);
   if (entrada_existente != -1) {
@@ -344,7 +399,7 @@ int guardar_checkpoint(char *name, void *data, int data_size) {
     entrada = buscar_entrada_libre();
   }
   if (entrada == -1) {
-    error_show("Directorio lleno");
+    error_show("Directorio lleno al intentar guardar: %s", name);
     return -1;
   }
 
@@ -353,11 +408,11 @@ int guardar_checkpoint(char *name, void *data, int data_size) {
 
   int *bloques = buscar_bloques_libres(data_size);
   if (!bloques) {
-    error_show("Sin espacio");
+    error_show("Falta de espacio en FAT al intenar guardar: %s", name);
     return -1;
   }
 
-  escribir_bloques(data, data_size, bloques, cant_bloques);
+  escribir_bloques(name, data, data_size, bloques, cant_bloques);
   actualizar_fat(bloques, cant_bloques);
   actualizar_directorio(entrada, name, data_size, bloques[0]);
 
@@ -365,5 +420,8 @@ int guardar_checkpoint(char *name, void *data, int data_size) {
   guardar_directorio_a_disco();
 
   free(bloques);
+  log_info(logger, "## Guardado Checkpoint: %s - Tamaño: %d completada", name,
+           data_size);
+
   return 0;
 }

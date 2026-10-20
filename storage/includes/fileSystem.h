@@ -26,18 +26,22 @@ typedef struct {
   t_entrada_directorio *directorios;
   char *ruta_volumen;
   FILE *volumen;
+  uint32_t retardo_acceso_bloque;
 } t_filesystem;
 
 int bloques_fat(void);
 int primer_bloque_datos(void);
 int offset_bloque(int nro_bloque);
 
+void acceso_a_bloque(void);
+int bloque_fat_de_entrada(int entrada);
+
 void iniciar_filesystem(t_storage_config *config);
 void formatear_volumen(char *ruta, t_storage_config *config);
 void leer_volumen(char *ruta, t_storage_config *config);
 int buscar_entrada_libre();
 int *buscar_bloques_libres(int data_size);
-void escribir_bloques(void *data, int data_size, int *bloques,
+void escribir_bloques(char *name, void *data, int data_size, int *bloques,
                       int cant_bloques);
 void actualizar_fat(int *bloques, int cant_bloques);
 void actualizar_directorio(int entrada, char *nombre, int tamanio,
