@@ -8,5 +8,6 @@
 
 extern t_log *logger;
 extern t_filesystem fs;
+extern pthread_mutex_t mutex_fs;
 
 #endif
