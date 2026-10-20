@@ -388,7 +388,7 @@ void liberar_bloques_checkpoint(int entrada) {
  * espacio).
  */
 int guardar_checkpoint(char *name, void *data, int data_size) {
-  log_info(logger, "##Solicitud [Guardar] Checkpoint: %s", name);
+  log_info(logger, "## Solicitud [Guardar] Checkpoint: %s", name);
 
   int entrada;
   int entrada_existente = buscar_checkpoint(name);
@@ -423,5 +423,74 @@ int guardar_checkpoint(char *name, void *data, int data_size) {
   log_info(logger, "## Guardado Checkpoint: %s - Tamaño: %d completada", name,
            data_size);
 
+  return 0;
+}
+
+void *leer_checkpoint(char *name, int *data_size) {
+  log_info(logger, "## Solicitud [Carga] Checkpoint: %s", name);
+
+  int entrada = buscar_checkpoint(name);
+  if (entrada == -1) {
+    error_show("## El checkpoint no existe: %s", name);
+    return NULL;
+  }
+
+  *data_size = fs.directorios[entrada].tamanio;
+  void *data = malloc(*data_size);
+  int bytes_leidos = 0;
+  uint32_t bloque_actual = fs.directorios[entrada].bloque_inicial;
+  int bloque_fat_anterior = -1;
+
+  while (bytes_leidos < *data_size && bloque_actual != 0x0FFFFFFF) {
+    acceso_a_bloque();
+    log_info(logger, "## Acceso Bloque - Checkpoint: %s - Bloque: %d", name,
+             bloque_actual);
+
+    int bytes_a_leer = *data_size - bytes_leidos;
+    if (bytes_a_leer > fs.superbloque->tam_bloque) {
+      bytes_a_leer = fs.superbloque->tam_bloque;
+    }
+    fseek(fs.volumen, offset_bloque(bloque_actual), SEEK_SET);
+    fread((uint8_t *)data + bytes_leidos, 1, bytes_a_leer, fs.volumen);
+    bytes_leidos += bytes_a_leer;
+
+    if (bloque_fat_de_entrada(bloque_actual) != bloque_fat_anterior) {
+      acceso_a_bloque();
+      bloque_fat_anterior = bloque_fat_de_entrada(bloque_actual);
+    }
+    uint32_t siguiente = fs.fat[bloque_actual];
+    log_info(logger, "## Acceso FAT - Entrada: %d - Valor: 0x%X", bloque_actual,
+             siguiente);
+    bloque_actual = siguiente;
+  }
+
+  log_info(logger, "## Carga Checkpoint: %s - Tamaño: %d completada", name,
+           *data_size);
+  return data;
+}
+
+int eliminar_checkpoint(char *name) {
+  log_info(logger, "## Solicitud [Eliminacion] Checkpoint: %s", name);
+
+  int entrada = buscar_checkpoint(name);
+  if (entrada == -1) {
+    error_show("## El checkpoint no existe: %s", name);
+    return -1;
+  }
+
+  int tamanio = fs.directorios[entrada].tamanio;
+  liberar_bloques_checkpoint(entrada);
+
+  acceso_a_bloque();
+  fs.directorios[entrada].estado = 0;
+  fs.directorios[entrada].nombre[0] = '\0';
+  fs.directorios[entrada].tamanio = 0;
+  fs.directorios[entrada].bloque_inicial = 0;
+
+  guardar_fat_a_disco();
+  guardar_directorio_a_disco();
+
+  log_info(logger, "## Eliminacion Checkpoint: %s - Tamaño: %d completada",
+           name, tamanio);
   return 0;
 }

@@ -52,4 +52,7 @@ int buscar_checkpoint(char *name);
 void liberar_bloques_checkpoint(int entrada);
 int guardar_checkpoint(char *name, void *data, int data_size);
 
+void *leer_checkpoint(char *name, int *data_size);
+int eliminar_checkpoint(char *name);
+
 #endif
