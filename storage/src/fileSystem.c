@@ -431,7 +431,7 @@ void *leer_checkpoint(char *name, int *data_size) {
 
   int entrada = buscar_checkpoint(name);
   if (entrada == -1) {
-    error_show("## El checkpoint no existe: %s", name);
+    log_error("## ERROR - El checkpoint no existe: %s", name);
     return NULL;
   }
 
@@ -474,7 +474,7 @@ int eliminar_checkpoint(char *name) {
 
   int entrada = buscar_checkpoint(name);
   if (entrada == -1) {
-    error_show("## El checkpoint no existe: %s", name);
+    log_error("## ERROR - El checkpoint no existe: %s", name);
     return -1;
   }
 
