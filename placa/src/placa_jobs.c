@@ -1,4 +1,5 @@
 #include "placa_jobs.h"
+#include "placa_memoria.h"
 
 static pthread_mutex_t mutex_jobs = PTHREAD_MUTEX_INITIALIZER;
 
@@ -138,6 +139,18 @@ t_job *crear_job(uint32_t jid, char *path) {
     free(linea);
     fclose(archivo);
 
+    if (!memoria_crear_job(jid)) {
+        for (uint32_t k = 0; k < job->cant_instrucciones; k++) {
+            free(job->instrucciones[k]);
+        }
+        free(job->instrucciones);
+        free(job->archivo_instrucciones);
+        free(job);
+        pthread_mutex_unlock(&mutex_jobs);
+        log_error_seguro(logger, "No se pudo asignar memoria inicial al Job %u", jid);
+        return NULL;
+    }
+
     list_add(lista_jobs, job);
 
     pthread_mutex_unlock(&mutex_jobs);
@@ -158,6 +171,7 @@ void finalizar_job(uint32_t jid) {
 
         if (job != NULL && job->jid == jid) {
             list_remove(lista_jobs, i);
+            memoria_finalizar_job(jid);
 
             for (uint32_t k = 0; k < job->cant_instrucciones; k++) {
                 free(job->instrucciones[k]);
