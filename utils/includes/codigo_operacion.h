@@ -4,32 +4,49 @@
 #define DESCONEXION -1
 
 typedef enum {
-  //  Comunes 
+  // ── Comunes ──────────────────────────
   MENSAJE,
   OK,
   ERROR,
   HANDSHAKE,
   HANDSHAKE_OK,
 
-  //  Planificador con Core 
+  // ── Planificador ↔ Core ──────────────
   EJECUTAR_JOB,
   INTERRUPCION_FIN_QUANTUM,
-  CONTEXTO_ACTUALIZADO,      // Cuando el Core devuelve el Job por Syscall o Fin
-  SYSCALL_INIT_JOB,          // Syscall no bloqueante para crear nuevo Job
-  
-  //  Core con Placa
+  CONTEXTO_ACTUALIZADO,
+  SYSCALL_INIT_JOB,
+
+  // ── Core ↔ Placa (Instrucciones) ─────
   OBTENER_INSTRUCCION,
   OBTENER_INSTRUCCION_OK,
 
-  //  Planificador con Placa
+  // ── Planificador ↔ Placa ─────────────
   CREAR_JOB,
   FINALIZAR_JOB,
 
-  //  Planificador con Storage 
+  // ── Planificador ↔ Storage ───────────
   SAVE_CHECKPOINT,
   LOAD_CHECKPOINT,
   DELETE_CHECKPOINT,
   STORAGE_OK,
+
+  // ── Core ↔ Placa (MMU y Traducción) ─
+  OBTENER_MARCO,
+  OBTENER_MARCO_OK,
+  PAGE_FAULT,
+
+  // ── Core ↔ Placa (Acceso a Memoria) ──
+  LEER_MEMORIA,
+  LEER_MEMORIA_OK,
+  ESCRIBIR_MEMORIA,
+
+  // ── Operaciones Internas Placa / Mem ──
+  CARGAR_PAGINA,
+  DESBLOQUEAR_PAGINAS,
+  RESERVAR_MEMORIA,
+  RESERVAR_MEMORIA_OK,
+  LIBERAR_MEMORIA
 
 } t_operacion;
 
