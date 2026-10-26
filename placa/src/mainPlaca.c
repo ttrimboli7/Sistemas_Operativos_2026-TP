@@ -1,5 +1,4 @@
 #include "mainPlaca.h"
-#include "placa_memoria.h"
 
 int main(int argc, char *argv[]) {
   if (argc != 2) {
@@ -9,6 +8,11 @@ int main(int argc, char *argv[]) {
 
   iniciar_placa(argv[1]);
   inicializar_jobs();
+
+  pthread_t hilo_consola;
+  pthread_create(&hilo_consola, NULL, gestionar_consola, NULL);
+  pthread_detach(hilo_consola);
+
   if (!inicializar_memoria()) {
     return 1;
   }

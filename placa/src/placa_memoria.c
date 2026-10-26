@@ -1,34 +1,4 @@
 #include "placa_memoria.h"
-#include <strings.h>
-
-typedef struct {
-    uint32_t numero;
-    int marco;
-    int slot_swap;
-    bool presente;
-    bool referenciada;
-    bool modificada;
-    bool bloqueada;
-    uint64_t ultimo_acceso;
-} t_pagina_memoria;
-
-typedef struct {
-    uint32_t pagina_inicial;
-    uint32_t cantidad;
-} t_reserva;
-
-typedef struct {
-    uint32_t jid;
-    t_list *paginas;
-    t_list *reservas;
-    uint32_t proxima_pagina;
-} t_tabla_paginas;
-
-typedef struct {
-    bool ocupado;
-    uint32_t jid;
-    uint32_t pagina;
-} t_marco;
 
 static pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
 static unsigned char *memoria_principal = NULL;
@@ -673,4 +643,70 @@ void memoria_atender_escribir(int socket, t_paquete *p) {
     }
     free(datos);
     responder_memoria(socket, OK);
+}
+
+t_info obtener_info(void) {
+    t_info info = {0};
+
+    pthread_mutex_lock(&mutex_memoria);
+
+    info.frames_totales = cantidad_marcos;
+    info.slots_totales = cantidad_slots;
+
+    for (uint32_t i = 0; i < cantidad_marcos; i++) {
+        if (!marcos[i].ocupado) {
+            info.frames_libres++;
+        }
+        else {
+            t_pagina_memoria* pagina = buscar_pagina_marco(marcos[i]);
+
+            if(pagina != NULL && pagina->bloqueada) {
+                info.frames_lockeados++;
+            }
+        }
+    }
+    
+    for (uint32_t i = 0; i < cantidad_slots; i++)
+    {
+        if(slots_ocupados[i]) {
+            info.slots_ocupados++;
+        }
+    }
+    
+    if (tablas_paginas == NULL)  {
+        info.jobs_activos = 0;
+    }
+    else {
+        info.jobs_activos = list_size(tablas_paginas);
+    }
+    
+    pthread_mutex_unlock(&mutex_memoria);
+    return info;
+}
+
+t_list *obtener_tls(void) {
+    t_list *resultado = list_create();
+
+    pthread_mutex_lock(&mutex_memoria);
+
+    for (int i = 0; i < list_size(tablas_paginas); i++) {
+        t_tabla_paginas *tabla = list_get(tablas_paginas, i);
+        t_tls *registro = malloc(sizeof(t_tls));
+        registro->jid = tabla->jid;
+        registro->pag_totales = list_size(tabla->paginas);
+        registro->pag_residentes = 0;
+
+        for (int j = 0; j < list_size(tabla->paginas); j++) {
+            t_pagina_memoria *pagina = list_get(tabla->paginas, j);
+            if (pagina->presente) {
+                registro->pag_residentes++;
+            }
+            
+        }
+
+        list_add(resultado, registro);
+    }
+    
+    pthread_mutex_unlock(&mutex_memoria);
+    return resultado;
 }

@@ -1,5 +1,4 @@
 #include "placa_planificador.h"
-#include "placa_memoria.h"
 
 static void responder(int socket, t_operacion operacion) {
 t_paquete *respuesta = crear_paquete(operacion);

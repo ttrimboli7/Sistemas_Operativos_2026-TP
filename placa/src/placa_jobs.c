@@ -1,5 +1,4 @@
 #include "placa_jobs.h"
-#include "placa_memoria.h"
 
 static pthread_mutex_t mutex_jobs = PTHREAD_MUTEX_INITIALIZER;
 
