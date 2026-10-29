@@ -7,16 +7,17 @@ bool cargar_configuracion(char *path_config) {
   }
 
   config_core = malloc(sizeof(t_config_core));
-  config_core->log_level =
-      strdup(config_get_string_value(config_file, "LOG_LEVEL"));
-  config_core->ip_planificador =
-      strdup(config_get_string_value(config_file, "IP_PLANIFICADOR"));
-  config_core->puerto_planificador =
-      strdup(config_get_string_value(config_file, "PUERTO_PLANIFICADOR"));
-  config_core->ip_placa =
-      strdup(config_get_string_value(config_file, "IP_PLACA"));
-  config_core->puerto_placa =
-      strdup(config_get_string_value(config_file, "PUERTO_PLACA"));
+  config_core->log_level = strdup(config_get_string_value(config_file, "LOG_LEVEL"));
+  config_core->ip_planificador = strdup(config_get_string_value(config_file, "IP_PLANIFICADOR"));
+  config_core->puerto_planificador = strdup(config_get_string_value(config_file, "PUERTO_PLANIFICADOR"));
+  config_core->ip_placa = strdup(config_get_string_value(config_file, "IP_PLACA"));
+  config_core->puerto_placa = strdup(config_get_string_value(config_file, "PUERTO_PLACA"));
+
+  if (config_has_property(config_file, "TAM_PAGINA")) {
+    config_core->tam_pagina = (uint32_t) config_get_int_value(config_file, "TAM_PAGINA");
+  } else {
+    config_core->tam_pagina = 64; // Valor por defecto
+  }
 
   config_destroy(config_file);
   return true;
