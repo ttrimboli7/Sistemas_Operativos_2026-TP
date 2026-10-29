@@ -5,4 +5,8 @@
 
 void* atender_core(void* arg);
 
+// Transiciones de Jobs bloqueados (las usan los Servicios y los Page Faults)
+void desbloquear_job(t_job *job);                             // BLOCK -> READY
+void finalizar_job_bloqueado(t_job *job, const char *motivo); // BLOCK -> EXIT
+
 #endif

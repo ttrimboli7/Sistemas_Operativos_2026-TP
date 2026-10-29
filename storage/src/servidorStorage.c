@@ -53,7 +53,9 @@ void *atender_cliente_storage(void *arg) {
       int data_size = p->buffer->size - offset;
       void *data = stream + offset;
 
+      pthread_mutex_lock(&mutex_fs);
       int resultado = guardar_checkpoint(name, data, data_size);
+      pthread_mutex_unlock(&mutex_fs);
 
       t_paquete *respuesta = crear_paquete(resultado == 0 ? OK : ERROR);
       enviar_paquete(respuesta, fd);
