@@ -23,9 +23,12 @@ pthread_mutex_t mutex_exec;
 pthread_mutex_t mutex_block;
 pthread_mutex_t mutex_exit;
 pthread_mutex_t mutex_lista_cores;
-pthread_mutex_t mutex_placa = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_placa;
+pthread_mutex_t mutex_creacion;
 
 sem_t sem_jobs_en_new;
 sem_t sem_jobs_en_ready;
 sem_t sem_grado_multiprogramacion;
 sem_t sem_core_libre;
+
+t_cola_servicio servicios[SRV_CANT];
