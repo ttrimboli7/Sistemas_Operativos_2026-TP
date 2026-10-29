@@ -28,6 +28,12 @@ void iniciar_config(char *archivo_config){
     config_planificador->rr_quantum = config_get_int_value(cfg, "RR_QUANTUM");
     config_planificador->grado_multiprogramacion = config_get_int_value(cfg, "GRADO_MULTIPROGRAMACION");
     
+    config_planificador->estimacion_inicial = config_get_int_value(cfg, "ESTIMACION_INICIAL");
+    config_planificador->hrrn_alfa = config_get_double_value(cfg, "HRRN_ALFA");
+    config_planificador->path_datos = strdup(config_get_string_value(cfg, "PATH_DATOS"));
+    config_planificador->retardo_loader = config_get_int_value(cfg, "RETARDO_LOADER");
+    config_planificador->path_reportes = strdup(config_get_string_value(cfg, "PATH_REPORTES"));
+
     config_destroy(cfg);
 }
 
