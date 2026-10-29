@@ -19,8 +19,6 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  sem_init(&sem_respuesta_planificador, 0, 0);
-
   log_info(logger, "Core-%u iniciado", id_core);
 
   // Conectar a Planificador
@@ -40,11 +38,10 @@ int main(int argc, char *argv[]) {
 
   log_info(logger, "Core-%u conectado a Planificador y Placa", id_core);
 
+  // Hilo exclusivo para atender interrupciones y respuestas asincrónicas del Planificador
   pthread_t th_planificador;
   pthread_create(&th_planificador, NULL, atender_planificador, NULL);
   pthread_detach(th_planificador);
-
-  // ver que no hay hilo leyendo fd_placa. La Placa responde de forma sincrónica a cada pedido del Core (fetch), y dos hilos haciendo recv() sobre el mismo socket se roban paquetes.
 
   while (1) {
     pause();

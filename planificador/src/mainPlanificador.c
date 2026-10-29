@@ -23,11 +23,15 @@ int main(int argc, char *argv[]) {
   pthread_mutex_init(&mutex_block, NULL);
   pthread_mutex_init(&mutex_exit, NULL);
   pthread_mutex_init(&mutex_lista_cores, NULL);
+  pthread_mutex_init(&mutex_placa, NULL);
+  pthread_mutex_init(&mutex_creacion, NULL);
 
   sem_init(&sem_jobs_en_new, 0, 0);
   sem_init(&sem_jobs_en_ready, 0, 0);
   sem_init(&sem_core_libre, 0, 0);
   sem_init(&sem_grado_multiprogramacion, 0, config_planificador->grado_multiprogramacion);
+
+  servicios_iniciar();
 
   log_info(logger, "Planificador iniciado");
 
@@ -92,9 +96,7 @@ void *gestionar_conexiones(void *arg) {
       }
       free(nombre);
 
-      // El HANDSHAKE_OK se envía ANTES de registrar al Core: apenas queda registrado el
-      // planificador de corto plazo puede mandarle EJECUTAR_JOB, y el Core todavía estaría
-      // esperando el HANDSHAKE_OK (lo confundiría con una respuesta de handshake inválida).
+      // El HANDSHAKE_OK se envía ANTES de registrar al Core: apenas queda registrado el planificador de corto plazo puede mandarle EJECUTAR_JOB, y el Core todavía estaría esperando el HANDSHAKE_OK (lo confundiría con una respuesta de handshake inválida).
       t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
       enviar_paquete(respuesta, cliente_fd);
       eliminar_paquete(respuesta);
@@ -121,11 +123,8 @@ void *gestionar_conexiones(void *arg) {
   return NULL;
 }
 
-static pthread_mutex_t mutex_creacion = PTHREAD_MUTEX_INITIALIZER;
-
 void crear_job_y_encolar(char* path_script) {
-  // Lo pueden invocar el main y varios hilos de Core (INIT_JOB): se serializa para que
-  // el JID, la notificación a la Placa y el encolado en NEW mantengan el mismo orden.
+  // Lo pueden invocar el main y varios hilos de Core (INIT_JOB): se serializa para que el JID, la notificación a la Placa y el encolado en NEW mantengan el mismo orden.
   pthread_mutex_lock(&mutex_creacion);
 
   t_job* nuevo_job = malloc(sizeof(t_job));
@@ -137,6 +136,11 @@ void crear_job_y_encolar(char* path_script) {
   nuevo_job->cant_syscalls = 0;
   nuevo_job->cant_page_faults = 0;
   nuevo_job->max_memoria = 0;
+  nuevo_job->estimacion_rafaga = config_planificador->estimacion_inicial;
+  nuevo_job->inicio_rafaga = 0;
+  nuevo_job->memoria_actual = 0;
+  nuevo_job->asignaciones = list_create();
+  nuevo_job->motivo_fin = NULL;
   nuevo_job->jid = generador_jid++;
   nuevo_job->path_script = strdup(path_script);
   nuevo_job->estado = NEW;
@@ -199,19 +203,51 @@ t_core* obtener_core_libre() {
   return core_libre;
 }
 
-typedef struct {
-  t_core* core;
-  uint64_t dispatch_id;
-} t_args_quantum;
+// Elige y saca de READY el próximo Job a ejecutar.
+//  - FIFO y RR: el primero de la cola.
+//  - HRRN: el de mayor prioridad = (tiempo esperando en READY + estimación de su ráfaga) / estimación.
+//    Ante empate gana el que llegó antes a READY. Es sin desalojo.
+static t_job* seleccionar_job_ready(void) {
+  pthread_mutex_lock(&mutex_ready);
+
+  if (list_size(cola_ready) == 0) {
+    pthread_mutex_unlock(&mutex_ready);
+    return NULL;
+  }
+
+  int elegido = 0;
+
+  if (strcmp(config_planificador->algoritmo_planificacion, "HRRN") == 0) {
+    double mejor_prioridad = -1;
+
+    for (int i = 0; i < list_size(cola_ready); i++) {
+      t_job* candidato = list_get(cola_ready, i);
+
+      double espera = (double)(temporal_gettime(candidato->reloj) - candidato->ultima_marca);
+      double estimacion = candidato->estimacion_rafaga > 0 ? candidato->estimacion_rafaga : 1;
+      double prioridad = (espera + estimacion) / estimacion;
+
+      log_info_seguro(logger, "## (%d) - Prioridad HRRN calculada: %.4f - Estimación próxima ráfaga: %.2f",
+                      candidato->jid, prioridad, estimacion);
+
+      if (prioridad > mejor_prioridad) {
+        mejor_prioridad = prioridad;
+        elegido = i;
+      }
+    }
+  }
+
+  t_job* job = list_remove(cola_ready, elegido);
+  pthread_mutex_unlock(&mutex_ready);
+  return job;
+}
 
 void* planificador_corto_plazo(void* arg) {
   while (1) {
     sem_wait(&sem_jobs_en_ready);
     sem_wait(&sem_core_libre);
 
-    pthread_mutex_lock(&mutex_ready);
-    t_job* job = list_remove(cola_ready, 0);
-    pthread_mutex_unlock(&mutex_ready);
+    t_job* job = seleccionar_job_ready();
 
     pthread_mutex_lock(&mutex_lista_cores);
     t_core* core = obtener_core_libre();
@@ -234,6 +270,7 @@ void* planificador_corto_plazo(void* arg) {
     int64_t ahora = temporal_gettime(job->reloj);
     job->tiempo_en_ready += ahora - job->ultima_marca;
     job->ultima_marca = ahora;
+    job->inicio_rafaga = ahora;
     job->transiciones_ready_exec++;
 
     pthread_mutex_lock(&mutex_exec);
@@ -280,4 +317,165 @@ void* temporizador_quantum(void* arg) {
   pthread_mutex_unlock(&mutex_lista_cores);
 
   return NULL;
+}
+
+// Servicios del Planificador: Loader, Labeler y Logger
+
+static void liberar_pedido(t_pedido_servicio *pedido) {
+  free(pedido->nombre_archivo);
+  free(pedido->segmentos);
+  free(pedido);
+}
+
+// LOAD_BATCH: lee tam_total bytes del archivo (PATH_DATOS + nombre) y los escribe en la memoria del Job
+static bool ejecutar_loader(t_pedido_servicio *pedido) {
+  usleep(config_planificador->retardo_loader * 1000);
+
+  const char *dir = config_planificador->path_datos;
+  size_t largo = strlen(dir) + strlen(pedido->nombre_archivo) + 2;
+  char *ruta = malloc(largo);
+  snprintf(ruta, largo, "%s%s%s", dir, (dir[0] != '\0' && dir[strlen(dir) - 1] != '/') ? "/" : "", pedido->nombre_archivo);
+
+  FILE *archivo = fopen(ruta, "rb");
+  if (archivo == NULL) {
+    log_error_seguro(logger, "## (%u) - Loader: no se pudo abrir el archivo %s", pedido->job->jid, ruta);
+    free(ruta);
+    return false;
+  }
+
+  // Si el archivo es más corto que lo pedido, el resto queda en ceros
+  void *datos = calloc(pedido->tam_total > 0 ? pedido->tam_total : 1, 1);
+  size_t leidos = fread(datos, 1, pedido->tam_total, archivo);
+  if (leidos < pedido->tam_total) {
+    log_warning_seguro(logger, "## (%u) - Loader: %s tiene %zu bytes y se pidieron %u (se completa con ceros)",
+                       pedido->job->jid, ruta, leidos, pedido->tam_total);
+  }
+  fclose(archivo);
+  free(ruta);
+
+  bool ok = escribir_segmentos(pedido->job->jid, pedido->segmentos, pedido->cant_segmentos, datos);
+  free(datos);
+  return ok;
+}
+
+// LABEL: pide por teclado tam_total caracteres y los escribe en la memoria del Job
+static bool ejecutar_labeler(t_pedido_servicio *pedido) {
+  log_info_seguro(logger, "## (%u) - Ingrese %u caracteres:", pedido->job->jid, pedido->tam_total);
+
+  char *datos = calloc(pedido->tam_total > 0 ? pedido->tam_total : 1, 1);
+  uint32_t recibidos = 0;
+  int c = 0;
+
+  while (recibidos < pedido->tam_total && (c = getchar()) != EOF) {
+    if (c == '\n') continue;  // el Enter no cuenta como carácter
+    datos[recibidos++] = (char)c;
+  }
+
+  // Se descarta lo que sobre de la línea ingresada para no contaminar el próximo pedido
+  if (pedido->tam_total > 0) {
+    while (c != '\n' && c != EOF && (c = getchar()) != '\n' && c != EOF) { }
+  }
+
+  if (recibidos < pedido->tam_total) {
+    log_warning_seguro(logger, "## (%u) - Labeler: solo se recibieron %u de %u caracteres", pedido->job->jid, recibidos, pedido->tam_total);
+  }
+
+  bool ok = escribir_segmentos(pedido->job->jid, pedido->segmentos, pedido->cant_segmentos, datos);
+  free(datos);
+  return ok;
+}
+
+// REPORT: lee tam_total bytes de la memoria del Job y los escribe en ASCII hexadecimal en PATH_REPORTES
+static bool ejecutar_logger(t_pedido_servicio *pedido) {
+  uint8_t *datos = calloc(pedido->tam_total > 0 ? pedido->tam_total : 1, 1);
+
+  if (!leer_segmentos(pedido->job->jid, pedido->segmentos, pedido->cant_segmentos, datos)) {
+    free(datos);
+    return false;
+  }
+
+  char *hex = malloc((size_t)pedido->tam_total * 2 + 1);
+  for (uint32_t i = 0; i < pedido->tam_total; i++) {
+    sprintf(hex + i * 2, "%02X", datos[i]);
+  }
+  hex[(size_t)pedido->tam_total * 2] = '\0';
+
+  FILE *reporte = fopen(config_planificador->path_reportes, "a");
+  bool ok = false;
+  if (reporte != NULL) {
+    fprintf(reporte, "## (%u) - %s\n", pedido->job->jid, hex);
+    fclose(reporte);
+    ok = true;
+  } else {
+    log_error_seguro(logger, "## (%u) - Logger: no se pudo abrir %s", pedido->job->jid, config_planificador->path_reportes);
+  }
+
+  free(hex);
+  free(datos);
+  return ok;
+}
+
+// Hilo de cada Servicio: toma de su cola FIFO de a una petición
+static void *atender_servicio(void *arg) {
+  t_servicio id = (t_servicio)(intptr_t)arg;
+  t_cola_servicio *servicio = &servicios[id];
+
+  while (1) {
+    sem_wait(&servicio->pedidos);
+
+    pthread_mutex_lock(&servicio->mutex);
+    t_pedido_servicio *pedido = list_remove(servicio->cola, 0);
+    pthread_mutex_unlock(&servicio->mutex);
+
+    t_job *job = pedido->job;
+    log_info_seguro(logger, "## (%u) inicia %s", job->jid, servicio->nombre);
+
+    bool ok = false;
+    switch (id) {
+      case SRV_LOADER:  ok = ejecutar_loader(pedido);  break;
+      case SRV_LABELER: ok = ejecutar_labeler(pedido); break;
+      case SRV_LOGGER:  ok = ejecutar_logger(pedido);  break;
+      default: break;
+    }
+
+    // Termine bien o mal, las páginas del Job se deslockean antes de seguir
+    placa_deslockear(job->jid);
+
+    if (ok) {
+      log_info_seguro(logger, "## (%u) finalizó %s y pasa a READY", job->jid, servicio->nombre);
+      desbloquear_job(job);
+    } else {
+      log_error_seguro(logger, "## (%u) falló %s: se finaliza el Job", job->jid, servicio->nombre);
+      finalizar_job_bloqueado(job, "ERROR_SERVICIO");
+    }
+
+    liberar_pedido(pedido);
+  }
+  return NULL;
+}
+
+void servicios_iniciar(void) {
+  servicios[SRV_LOADER].nombre = "Loader";
+  servicios[SRV_LABELER].nombre = "Labeler";
+  servicios[SRV_LOGGER].nombre = "Logger";
+
+  for (int i = 0; i < SRV_CANT; i++) {
+    servicios[i].cola = list_create();
+    pthread_mutex_init(&servicios[i].mutex, NULL);
+    sem_init(&servicios[i].pedidos, 0, 0);
+
+    pthread_t hilo;
+    pthread_create(&hilo, NULL, atender_servicio, (void *)(intptr_t)i);
+    pthread_detach(hilo);
+  }
+}
+
+void servicio_encolar(t_servicio servicio, t_pedido_servicio *pedido) {
+  t_cola_servicio *s = &servicios[servicio];
+
+  pthread_mutex_lock(&s->mutex);
+  list_add(s->cola, pedido);
+  pthread_mutex_unlock(&s->mutex);
+
+  sem_post(&s->pedidos);
 }

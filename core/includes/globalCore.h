@@ -17,6 +17,7 @@ typedef struct {
   char *puerto_planificador;
   char *ip_placa;
   char *puerto_placa;
+  uint32_t tam_pagina; // Parámetro para cálculo de la MMU
 } t_config_core;
 
 extern t_log *logger;
@@ -34,7 +35,7 @@ typedef struct {
 
 // Variables y sincronización del estado de ejecución del Core
 extern pthread_mutex_t mutex_estado;
-extern sem_t sem_respuesta_planificador; // El hilo lector la postea cuando llega un OK (respuesta de INIT_JOB)
+extern sem_t sem_respuesta_planificador;
 extern uint32_t jid_actual;
 extern t_registros registros_actuales;
 extern bool ejecutando_job;
