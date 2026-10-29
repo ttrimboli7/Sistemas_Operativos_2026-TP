@@ -8,6 +8,14 @@ int main(int argc, char *argv[]) {
 
   iniciar_placa(argv[1]);
   inicializar_jobs();
+
+  pthread_t hilo_consola;
+  pthread_create(&hilo_consola, NULL, gestionar_consola, NULL);
+  pthread_detach(hilo_consola);
+
+  if (!inicializar_memoria()) {
+    return 1;
+  }
   
   puerto_escucha_fd = iniciar_servidor(config_placa->puerto_escucha, logger);
   if (puerto_escucha_fd < 0) {
