@@ -33,12 +33,21 @@ typedef struct {
   uint32_t E1, E2, E3;
 } t_registros;
 
+// Par [DireccionFisica;Tamaño]: un segmento por cada página involucrada en un acceso
+typedef struct {
+  uint32_t dir_fisica;
+  uint32_t tam;
+} t_segmento;
+
 // Variables y sincronización del estado de ejecución del Core
-extern pthread_mutex_t mutex_estado;
-extern sem_t sem_respuesta_planificador;
+extern pthread_mutex_t mutex_estado;      // protege todo lo que sigue
+extern sem_t sem_respuesta_planificador;  // el hilo de ejecución espera acá la respuesta a una syscall no bloqueante
 extern uint32_t jid_actual;
 extern t_registros registros_actuales;
 extern bool ejecutando_job;
 extern bool hay_interrupcion;
+extern bool esperando_respuesta;          // true mientras el hilo de ejecución espera una respuesta del Planificador
+extern int respuesta_operacion;           // OK / ERROR / RESERVAR_MEMORIA_OK, o DESCONEXION (-1) si se cayó el Planificador
+extern uint32_t respuesta_dato;           // dirección lógica devuelta por ALLOC
 
 #endif

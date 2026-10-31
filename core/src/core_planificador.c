@@ -48,7 +48,15 @@ void *atender_planificador(void *arg) {
   while (1) {
     t_paquete *p = recibir_paquete(fd_planificador);
     if (!p) {
-      log_info(logger, "Planificador desconectado");
+      log_info_seguro(logger, "Planificador desconectado");
+
+      // Si el hilo de ejecución estaba esperando la respuesta de una syscall, se lo despierta con DESCONEXION
+      pthread_mutex_lock(&mutex_estado);
+      respuesta_operacion = DESCONEXION;
+      bool despertar = esperando_respuesta;
+      pthread_mutex_unlock(&mutex_estado);
+      if (despertar) sem_post(&sem_respuesta_planificador);
+
       liberar_conexion(fd_planificador, logger);
       return NULL;
     }
@@ -58,16 +66,24 @@ void *atender_planificador(void *arg) {
       case EJECUTAR_JOB: {
         uint32_t *jid_ptr = (uint32_t *)extraer_dato(p, &size);
         t_registros *registros = (t_registros *)extraer_dato(p, &size);
-        
+
+        if (jid_ptr == NULL || registros == NULL || size != sizeof(t_registros)) {
+          log_error_seguro(logger, "EJECUTAR_JOB inválido: se ignora");
+          free(jid_ptr);
+          free(registros);
+          break;
+        }
+
         uint32_t jid = *jid_ptr;
         free(jid_ptr);
 
-        log_info(logger, "## Ejecutando Job ID: %u", jid);
+        log_debug_seguro(logger, "## Ejecutando Job ID: %u", jid);
 
-        // Se limpia la interrupción ACÁ (en el hilo lector) y no en el hilo de ejecución:
+        // La interrupción vieja se limpia acá (hilo lector) y no en el hilo de ejecución:
         // así una interrupción del NUEVO despacho nunca se pisa con este reset.
         pthread_mutex_lock(&mutex_estado);
         hay_interrupcion = false;
+        ejecutando_job = true;
         pthread_mutex_unlock(&mutex_estado);
 
         t_args_ejecucion *args = malloc(sizeof(t_args_ejecucion));
@@ -81,9 +97,32 @@ void *atender_planificador(void *arg) {
         break;
       }
 
-      case OK: {
-        // Respuesta a una syscall no bloqueante (INIT_JOB): despierta al hilo de ejecución
-        sem_post(&sem_respuesta_planificador);
+      // Respuestas a syscalls no bloqueantes que espera el hilo de ejecución:
+      //   INIT_JOB -> OK            ALLOC -> RESERVAR_MEMORIA_OK [dir_logica] | ERROR
+      //   FREE     -> OK | ERROR
+      case OK:
+      case ERROR:
+      case RESERVAR_MEMORIA_OK: {
+        uint32_t dato = 0;
+        if (p->operacion == RESERVAR_MEMORIA_OK) {
+          uint32_t *dir_ptr = (uint32_t *)extraer_dato(p, &size);
+          if (dir_ptr != NULL && size == sizeof(uint32_t)) dato = *dir_ptr;
+          free(dir_ptr);
+        }
+
+        pthread_mutex_lock(&mutex_estado);
+        bool despertar = esperando_respuesta;
+        if (despertar) {
+          respuesta_operacion = (int)p->operacion;
+          respuesta_dato = dato;
+        }
+        pthread_mutex_unlock(&mutex_estado);
+
+        if (despertar) {
+          sem_post(&sem_respuesta_planificador);
+        } else {
+          log_warning_seguro(logger, "Respuesta %d del Planificador sin syscall pendiente: se ignora", p->operacion);
+        }
         break;
       }
 
@@ -95,7 +134,7 @@ void *atender_planificador(void *arg) {
       }
 
       default:
-        log_warning(logger, "Operación desconocida: %d", p->operacion);
+        log_warning_seguro(logger, "Operación desconocida: %d", p->operacion);
         break;
     }
 

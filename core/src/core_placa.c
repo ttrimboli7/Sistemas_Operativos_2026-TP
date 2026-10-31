@@ -24,27 +24,34 @@ int conectar_y_handshake_placa(void) {
     return -1;
   }
 
+  // Opcional: si la Placa informa su tamaño de página en el HANDSHAKE_OK
+  // ([tam_pagina], uint32_t), tiene prioridad sobre el TAM_PAGINA del config.
+  uint32_t size = 0;
+  uint32_t *tam_pag = (uint32_t *)extraer_dato(respuesta, &size);
+  if (tam_pag != NULL && size == sizeof(uint32_t) && *tam_pag > 0) {
+    config_core->tam_pagina = *tam_pag;
+    log_debug(logger, "Tamaño de página informado por la Placa: %u", *tam_pag);
+  }
+  free(tam_pag);
+
   log_info(logger, "## Conectado a Placa exitosamente");
   eliminar_paquete(respuesta);
   return socket;
 }
 
-void *atender_placa(void *arg) {
-  while (1) {
-    t_paquete *p = recibir_paquete(fd_placa);
-    if (!p) {
-      log_info(logger, "Placa desconectada");
-      liberar_conexion(fd_placa, logger);
-      return NULL;
-    }
+static void placa_perdida(void) __attribute__((noreturn));
+static void placa_perdida(void) {
+  log_error(logger, "Se perdió la comunicación con la Placa: el Core finaliza");
+  exit(EXIT_FAILURE);
+}
 
-    switch (p->operacion) {
-    default:
-      log_warning(logger, "Operación desconocida: %d", p->operacion);
-      break;
-    }
-
-    eliminar_paquete(p);
+t_paquete *placa_pedir(t_paquete *paquete) {
+  if (enviar_paquete(paquete, fd_placa) != 0) {
+    placa_perdida();
   }
-  return NULL;
+  t_paquete *respuesta = recibir_paquete(fd_placa);
+  if (respuesta == NULL) {
+    placa_perdida();
+  }
+  return respuesta;
 }

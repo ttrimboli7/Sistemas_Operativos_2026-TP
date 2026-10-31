@@ -13,3 +13,6 @@ uint32_t jid_actual = 0;
 t_registros registros_actuales = {0};
 bool ejecutando_job = false;
 bool hay_interrupcion = false;
+bool esperando_respuesta = false;
+int respuesta_operacion = 0;
+uint32_t respuesta_dato = 0;

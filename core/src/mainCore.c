@@ -1,4 +1,6 @@
 #include "mainCore.h"
+#include <signal.h>
+#include <unistd.h>
 
 int main(int argc, char *argv[]) {
   if (argc < 3) {
@@ -6,10 +8,15 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
+  // Escribir en un socket cerrado no debe matar al proceso: se maneja por el valor de retorno
+  signal(SIGPIPE, SIG_IGN);
+
   id_core = (uint32_t)atoi(argv[2]);
+  sem_init(&sem_respuesta_planificador, 0, 0);
 
   if (!cargar_configuracion(argv[1])) {
     printf("Error: No se pudo abrir la configuracion\n");
+    finalizar_core();
     return EXIT_FAILURE;
   }
 
@@ -19,7 +26,7 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  log_info(logger, "Core-%u iniciado", id_core);
+  log_debug(logger, "Core-%u iniciado", id_core);
 
   // Conectar a Planificador
   fd_planificador = conectar_y_handshake_planificador();
@@ -36,15 +43,25 @@ int main(int argc, char *argv[]) {
     return EXIT_FAILURE;
   }
 
-  log_info(logger, "Core-%u conectado a Planificador y Placa", id_core);
+  log_debug(logger, "Core-%u conectado a Planificador y Placa", id_core);
 
-  // Hilo exclusivo para atender interrupciones y respuestas asincrónicas del Planificador
+  // Hilo exclusivo para atender el Planificador: despachos, interrupciones y respuestas a syscalls
   pthread_t th_planificador;
   pthread_create(&th_planificador, NULL, atender_planificador, NULL);
-  pthread_detach(th_planificador);
 
-  while (1) {
-    pause();
+  // El Core vive mientras viva el Planificador
+  pthread_join(th_planificador, NULL);
+
+  // Se espera a que el hilo de ejecución (si había un Job corriendo) termine de usar el logger
+  bool corriendo = true;
+  while (corriendo) {
+    pthread_mutex_lock(&mutex_estado);
+    corriendo = ejecutando_job;
+    pthread_mutex_unlock(&mutex_estado);
+    if (corriendo) usleep(1000);
   }
-  return 0;
+
+  liberar_conexion(fd_placa, logger);
+  finalizar_core();
+  return EXIT_SUCCESS;
 }
