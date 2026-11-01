@@ -1,4 +1,34 @@
 #include "placa_memoria.h"
+#include <strings.h>
+
+typedef struct {
+    uint32_t numero;
+    int marco;
+    int slot_swap;
+    bool presente;
+    bool referenciada;
+    bool modificada;
+    bool bloqueada;
+    uint64_t ultimo_acceso;
+} t_pagina_memoria;
+
+typedef struct {
+    uint32_t pagina_inicial;
+    uint32_t cantidad;
+} t_reserva;
+
+typedef struct {
+    uint32_t jid;
+    t_list *paginas;
+    t_list *reservas;
+    uint32_t proxima_pagina;
+} t_tabla_paginas;
+
+typedef struct {
+    bool ocupado;
+    uint32_t jid;
+    uint32_t pagina;
+} t_marco;
 
 static pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
 static unsigned char *memoria_principal = NULL;
@@ -62,23 +92,31 @@ static int seleccionar_victima_lru(void) {
 }
 
 static int seleccionar_victima_clock_m(void) {
-    for (int pasada = 0; pasada < 2; pasada++) {
-        for (uint32_t revisados = 0; revisados < cantidad_marcos; revisados++) {
-            uint32_t indice = mano_clock;
-            mano_clock = (mano_clock + 1) % cantidad_marcos;
+    if (cantidad_marcos == 0) return -1;
+    for (int ciclo = 0; ciclo < 2; ciclo++) {
+        for (uint32_t i = 0; i < cantidad_marcos; i++) {
+            uint32_t indice = (mano_clock + i) % cantidad_marcos;
             if (!marcos[indice].ocupado) continue;
             t_pagina_memoria *pagina = buscar_pagina_marco(marcos[indice]);
-
             if (pagina == NULL || pagina->bloqueada) continue;
-            if (!pagina->referenciada && !pagina->modificada && pagina_desalojable(pagina))
+            if (!pagina->referenciada && !pagina->modificada && pagina_desalojable(pagina)) {
+                mano_clock = (indice + 1) % cantidad_marcos;
                 return (int)indice;
-            if (pasada == 1 && !pagina->referenciada && pagina->modificada &&
-                pagina_desalojable(pagina))
+            }
+        }
+        for (uint32_t i = 0; i < cantidad_marcos; i++) {
+            uint32_t indice = (mano_clock + i) % cantidad_marcos;
+            if (!marcos[indice].ocupado) continue;
+            t_pagina_memoria *pagina = buscar_pagina_marco(marcos[indice]);
+            if (pagina == NULL || pagina->bloqueada) continue;
+            if (!pagina->referenciada && pagina->modificada && pagina_desalojable(pagina)) {
+                mano_clock = (indice + 1) % cantidad_marcos;
                 return (int)indice;
-            if (pagina->referenciada) pagina->referenciada = false;
+            }
+            pagina->referenciada = false;
         }
     }
-    return seleccionar_victima_lru();
+    return -1;
 }
 
 static int seleccionar_victima(void) {
@@ -511,20 +549,24 @@ int memoria_obtener_marco(uint32_t jid, uint32_t numero_pagina, int *marco) {
     return 1;
 }
 
-void memoria_desbloquear_paginas(uint32_t jid) {
+bool memoria_desbloquear_paginas(uint32_t jid) {
     pthread_mutex_lock(&mutex_memoria);
 
     t_tabla_paginas *tabla = buscar_tabla(jid);
-    if (tabla != NULL) {
-        for (int i = 0; i < list_size(tabla->paginas); i++) {
-            t_pagina_memoria *pagina = list_get(tabla->paginas, i);
-            if (pagina != NULL) {
-                pagina->bloqueada = false;
-            }
+    if (!memoria_inicializada || tabla == NULL) {
+        pthread_mutex_unlock(&mutex_memoria);
+        return false;
+    }
+
+    for (int i = 0; i < list_size(tabla->paginas); i++) {
+        t_pagina_memoria *pagina = list_get(tabla->paginas, i);
+        if (pagina != NULL) {
+            pagina->bloqueada = false;
         }
     }
 
     pthread_mutex_unlock(&mutex_memoria);
+    return true;
 }
 
 bool memoria_cargar_pagina(uint32_t jid, uint32_t numero_pagina) {
@@ -548,7 +590,8 @@ bool memoria_cargar_pagina(uint32_t jid, uint32_t numero_pagina) {
     return ok;
 }
 
-static bool acceso_fisico(uint32_t direccion_fisica, void *buffer, uint32_t tamanio, bool escritura) {
+static bool acceso_fisico(uint32_t jid, uint32_t direccion_fisica, void *buffer,
+                          uint32_t tamanio, bool escritura) {
     if (tamanio == 0) return true;
     if (buffer == NULL) return false;
     pthread_mutex_lock(&mutex_memoria);
@@ -559,7 +602,8 @@ static bool acceso_fisico(uint32_t direccion_fisica, void *buffer, uint32_t tama
     uint32_t tam_pagina = (uint32_t)config_placa->tam_pagina;
     uint32_t marco = direccion_fisica / tam_pagina;
     uint32_t offset = direccion_fisica % tam_pagina;
-    if (marco >= cantidad_marcos || !marcos[marco].ocupado || tamanio > tam_pagina - offset) {
+    if (marco >= cantidad_marcos || !marcos[marco].ocupado || marcos[marco].jid != jid ||
+        tamanio > tam_pagina - offset) {
         pthread_mutex_unlock(&mutex_memoria);
         return false;
     }
@@ -582,12 +626,13 @@ static bool acceso_fisico(uint32_t direccion_fisica, void *buffer, uint32_t tama
     return true;
 }
 
-bool memoria_leer_fisica(uint32_t direccion_fisica, void *destino, uint32_t tamanio) {
-    return acceso_fisico(direccion_fisica, destino, tamanio, false);
+bool memoria_leer_fisica(uint32_t jid, uint32_t direccion_fisica, void *destino, uint32_t tamanio) {
+    return acceso_fisico(jid, direccion_fisica, destino, tamanio, false);
 }
 
-bool memoria_escribir_fisica(uint32_t direccion_fisica, const void *origen, uint32_t tamanio) {
-    return acceso_fisico(direccion_fisica, (void *)origen, tamanio, true);
+bool memoria_escribir_fisica(uint32_t jid, uint32_t direccion_fisica, const void *origen,
+                             uint32_t tamanio) {
+    return acceso_fisico(jid, direccion_fisica, (void *)origen, tamanio, true);
 }
 
 bool extraer_uint32(t_paquete *p, uint32_t *valor) {
@@ -606,17 +651,18 @@ static void responder_memoria(int socket, t_operacion operacion) {
 }
 
 void memoria_atender_leer(int socket, t_paquete *p) {
-    uint32_t direccion = 0, tamanio = 0;
-    if (!extraer_uint32(p, &direccion) || !extraer_uint32(p, &tamanio)) {
+    uint32_t jid = 0, direccion = 0, tamanio = 0;
+    if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &direccion) ||
+        !extraer_uint32(p, &tamanio)) {
         log_error_seguro(logger, "Paquete LEER_MEMORIA inválido");
         responder_memoria(socket, ERROR);
         return;
     }
     unsigned char *buffer = malloc(tamanio > 0 ? tamanio : 1);
-    if (buffer == NULL || !memoria_leer_fisica(direccion, buffer, tamanio)) {
+    if (buffer == NULL || !memoria_leer_fisica(jid, direccion, buffer, tamanio)) {
         free(buffer);
-        log_error_seguro(logger, "No se pudo leer %u bytes en la dirección física %u",
-                         tamanio, direccion);
+        log_error_seguro(logger, "JID: %u - No se pudo leer %u bytes en la dirección física %u",
+                         jid, tamanio, direccion);
         responder_memoria(socket, ERROR);
         return;
     }
@@ -628,16 +674,19 @@ void memoria_atender_leer(int socket, t_paquete *p) {
 }
 
 void memoria_atender_escribir(int socket, t_paquete *p) {
-    uint32_t direccion = 0, tamanio = 0;
-    if (!extraer_uint32(p, &direccion)) {
+    uint32_t jid = 0, direccion = 0, tamanio = 0, size_datos = 0;
+    if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &direccion) ||
+        !extraer_uint32(p, &tamanio)) {
         log_error_seguro(logger, "Paquete ESCRIBIR_MEMORIA inválido");
         responder_memoria(socket, ERROR);
         return;
     }
-    void *datos = extraer_dato(p, &tamanio);
-    if (datos == NULL || !memoria_escribir_fisica(direccion, datos, tamanio)) {
+    void *datos = extraer_dato(p, &size_datos);
+    if (datos == NULL || size_datos != tamanio ||
+        !memoria_escribir_fisica(jid, direccion, datos, tamanio)) {
         free(datos);
-        log_error_seguro(logger, "No se pudo escribir en la dirección física %u", direccion);
+        log_error_seguro(logger, "JID: %u - No se pudo escribir %u bytes en la dirección física %u",
+                         jid, tamanio, direccion);
         responder_memoria(socket, ERROR);
         return;
     }
@@ -645,68 +694,63 @@ void memoria_atender_escribir(int socket, t_paquete *p) {
     responder_memoria(socket, OK);
 }
 
+void memoria_atender_desbloquear(int socket, t_paquete *p) {
+    uint32_t jid = 0;
+    if (!extraer_uint32(p, &jid)) {
+        log_error_seguro(logger, "Paquete DESBLOQUEAR_PAGINAS inválido");
+        responder_memoria(socket, ERROR);
+        return;
+    }
+    if (!memoria_desbloquear_paginas(jid)) {
+        log_warning_seguro(logger, "DESBLOQUEAR_PAGINAS: no existe el Job %u", jid);
+        responder_memoria(socket, ERROR);
+        return;
+    }
+    responder_memoria(socket, OK);
+}
+
 t_info obtener_info(void) {
     t_info info = {0};
-
     pthread_mutex_lock(&mutex_memoria);
-
-    info.frames_totales = cantidad_marcos;
-    info.slots_totales = cantidad_slots;
-
-    for (uint32_t i = 0; i < cantidad_marcos; i++) {
-        if (!marcos[i].ocupado) {
-            info.frames_libres++;
-        }
-        else {
-            t_pagina_memoria* pagina = buscar_pagina_marco(marcos[i]);
-
-            if(pagina != NULL && pagina->bloqueada) {
-                info.frames_lockeados++;
+    if (memoria_inicializada) {
+        info.frames_totales = cantidad_marcos;
+        for (uint32_t i = 0; i < cantidad_marcos; i++) {
+            if (!marcos[i].ocupado) {
+                info.frames_libres++;
+                continue;
             }
+            t_pagina_memoria *pagina = buscar_pagina_marco(marcos[i]);
+            if (pagina != NULL && pagina->bloqueada) info.frames_lockeados++;
+        }
+        info.jobs_activos = (uint32_t)list_size(tablas_paginas);
+        info.slots_totales = cantidad_slots;
+        for (uint32_t i = 0; i < cantidad_slots; i++) {
+            if (slots_ocupados[i]) info.slots_ocupados++;
         }
     }
-    
-    for (uint32_t i = 0; i < cantidad_slots; i++)
-    {
-        if(slots_ocupados[i]) {
-            info.slots_ocupados++;
-        }
-    }
-    
-    if (tablas_paginas == NULL)  {
-        info.jobs_activos = 0;
-    }
-    else {
-        info.jobs_activos = list_size(tablas_paginas);
-    }
-    
     pthread_mutex_unlock(&mutex_memoria);
     return info;
 }
 
 t_list *obtener_tls(void) {
-    t_list *resultado = list_create();
-
+    t_list *lista = list_create();
+    if (lista == NULL) return NULL;
     pthread_mutex_lock(&mutex_memoria);
-
-    for (int i = 0; i < list_size(tablas_paginas); i++) {
-        t_tabla_paginas *tabla = list_get(tablas_paginas, i);
-        t_tls *registro = malloc(sizeof(t_tls));
-        registro->jid = tabla->jid;
-        registro->pag_totales = list_size(tabla->paginas);
-        registro->pag_residentes = 0;
-
-        for (int j = 0; j < list_size(tabla->paginas); j++) {
-            t_pagina_memoria *pagina = list_get(tabla->paginas, j);
-            if (pagina->presente) {
-                registro->pag_residentes++;
+    if (memoria_inicializada) {
+        for (int i = 0; i < list_size(tablas_paginas); i++) {
+            t_tabla_paginas *tabla = list_get(tablas_paginas, i);
+            t_tls *tls = malloc(sizeof(t_tls));
+            if (tls == NULL) break;
+            tls->jid = tabla->jid;
+            tls->pag_totales = (uint32_t)list_size(tabla->paginas);
+            tls->pag_residentes = 0;
+            for (int k = 0; k < list_size(tabla->paginas); k++) {
+                t_pagina_memoria *pagina = list_get(tabla->paginas, k);
+                if (pagina != NULL && pagina->presente) tls->pag_residentes++;
             }
-            
+            list_add(lista, tls);
         }
-
-        list_add(resultado, registro);
     }
-    
     pthread_mutex_unlock(&mutex_memoria);
-    return resultado;
+    return lista;
 }
