@@ -1,5 +1,6 @@
 #include "planificador_core.h"
 #include "planificador_placa.h"
+#include "planificador_storage.h"
 
 
 static void liberar_asignaciones(t_job *job) {
@@ -92,6 +93,56 @@ static void *atender_page_fault(void *arg) {
   }
 
   free(pf);
+  return NULL;
+}
+
+// Checkpoints
+
+typedef struct {
+  t_job *job;
+  const char *motivo;          // SAVE_CHECKPOINT / LOAD_CHECKPOINT / DELETE_CHECKPOINT
+  t_pedido_servicio *pedido;   // nombre del Checkpoint + rango de memoria (no se usa en DELETE)
+} t_args_checkpoint;
+
+// El Job ya está en BLOCK: se opera contra el Storage y, al terminar, pasa a READY. Va en un hilo aparte para no demorar al hilo del Core.
+static void *atender_checkpoint(void *arg) {
+  t_args_checkpoint *a = (t_args_checkpoint *)arg;
+  t_job *job = a->job;
+  t_pedido_servicio *ped = a->pedido;
+  bool ok = true;
+
+  if (strcmp(a->motivo, "SAVE_CHECKPOINT") == 0) {
+    void *datos = calloc(ped->tam_total > 0 ? ped->tam_total : 1, 1);
+    ok = leer_segmentos(job->jid, ped->segmentos, ped->cant_segmentos, datos) &&
+         storage_guardar(ped->nombre_archivo, datos, ped->tam_total);
+    free(datos);
+    placa_deslockear(job->jid);
+
+  } else if (strcmp(a->motivo, "LOAD_CHECKPOINT") == 0) {
+    void *datos = calloc(ped->tam_total > 0 ? ped->tam_total : 1, 1);
+    ok = storage_cargar(ped->nombre_archivo, datos, ped->tam_total) &&
+         escribir_segmentos(job->jid, ped->segmentos, ped->cant_segmentos, datos);
+    free(datos);
+    placa_deslockear(job->jid);
+
+  } else {
+    // DELETE_CHECKPOINT: si no existe se informa, pero el Job NO se finaliza
+    if (!storage_eliminar(ped->nombre_archivo)) {
+      log_warning_seguro(logger, "## (%u) - DELETE_CHECKPOINT: el Checkpoint %s no existe o no se pudo eliminar", job->jid, ped->nombre_archivo);
+    }
+  }
+
+  if (ok) {
+    desbloquear_job(job);
+  } else {
+    log_error_seguro(logger, "## (%u) - Falló %s sobre %s: se finaliza el Job", job->jid, a->motivo, ped->nombre_archivo);
+    finalizar_job_bloqueado(job, "ERROR_CHECKPOINT");
+  }
+
+  free(ped->nombre_archivo);
+  free(ped->segmentos);
+  free(ped);
+  free(a);
   return NULL;
 }
 
@@ -270,8 +321,39 @@ void *atender_core(void *arg) {
           bloquear_job(job);
           servicio_encolar(servicio, pedido);
 
+        } else if (strcmp(motivo, "SAVE_CHECKPOINT") == 0 ||
+                   strcmp(motivo, "LOAD_CHECKPOINT") == 0 ||
+                   strcmp(motivo, "DELETE_CHECKPOINT") == 0) {
+          job->cant_syscalls++;
+          log_info_seguro(logger, "## (%d) - Solicitó syscall: %s", job->jid, motivo);
+
+          t_pedido_servicio *pedido;
+          if (strcmp(motivo, "DELETE_CHECKPOINT") == 0) {
+            // Payload: [nombre]
+            pedido = calloc(1, sizeof(t_pedido_servicio));
+            pedido->job = job;
+            pedido->nombre_archivo = (char *)extraer_dato(p, &size);
+            if (pedido->nombre_archivo == NULL) pedido->nombre_archivo = strdup("");
+            pedido->segmentos = calloc(1, sizeof(t_segmento));
+          } else {
+            // Payload: [nombre][cantidad][dir_fisica][tam]...
+            pedido = leer_pedido_servicio(p, job, true);
+          }
+
+          bloquear_job(job);
+
+          t_args_checkpoint *args = malloc(sizeof(t_args_checkpoint));
+          args->job = job;
+          args->motivo = strcmp(motivo, "SAVE_CHECKPOINT") == 0 ? "SAVE_CHECKPOINT"
+                       : strcmp(motivo, "LOAD_CHECKPOINT") == 0 ? "LOAD_CHECKPOINT"
+                       : "DELETE_CHECKPOINT";
+          args->pedido = pedido;
+          pthread_t hilo_cp;
+          pthread_create(&hilo_cp, NULL, atender_checkpoint, args);
+          pthread_detach(hilo_cp);
+
         } else {
-          // Syscalls que todavía no se atienden en este checkpoint (SAVE/LOAD/DELETE_CHECKPOINT)
+          // Motivo desconocido: se ignora y el Job vuelve a READY
           job->cant_syscalls++;
           log_info_seguro(logger, "## (%d) - Solicitó syscall: %s", job->jid, motivo);
           log_warning_seguro(logger, "## (%d) - Syscall %s no implementada: se ignora", job->jid, motivo);
