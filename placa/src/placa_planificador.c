@@ -1,4 +1,5 @@
 #include "placa_planificador.h"
+#include "placa_memoria.h"
 
 static void responder(int socket, t_operacion operacion) {
 t_paquete *respuesta = crear_paquete(operacion);
@@ -79,17 +80,9 @@ memoria_cargar_pagina(jid, pagina) ? OK : ERROR);
 break;
       }
 
-case DESBLOQUEAR_PAGINAS: {
-uint32_t jid;
-if (!extraer_uint32(p, &jid)) {
-log_error_seguro(logger, "Paquete DESBLOQUEAR_PAGINAS inválido");
-responder(planificador->socket_planificador, ERROR);
+case DESBLOQUEAR_PAGINAS:
+memoria_atender_desbloquear(planificador->socket_planificador, p);
 break;
-        }
-memoria_desbloquear_paginas(jid);
-responder(planificador->socket_planificador, OK);
-break;
-      }
 
 case RESERVAR_MEMORIA: {
 uint32_t jid, tamanio, direccion_logica = 0;
