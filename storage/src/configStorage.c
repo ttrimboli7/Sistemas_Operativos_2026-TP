@@ -28,6 +28,10 @@ t_storage_config *crear_config(const char *ruta) {
   config->retardo_acceso_bloque =
       config_get_int_value(cfg, "RETARDO_ACCESO_BLOQUE");
   config->retardo_commit = config_get_int_value(cfg, "RETARDO_COMMIT");
+  config->sincronizar_aplicacion =
+      config_has_property(cfg, "SINCRONIZAR_APLICACION")
+          ? config_get_int_value(cfg, "SINCRONIZAR_APLICACION")
+          : 1;
 
   config_destroy(cfg);
   return config;

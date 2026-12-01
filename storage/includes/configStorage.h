@@ -15,6 +15,7 @@ typedef struct {
   int bloques_directorio;
   int retardo_acceso_bloque;
   int retardo_commit;
+  int sincronizar_aplicacion;
 } t_storage_config;
 
 t_storage_config *crear_config(const char *ruta);
