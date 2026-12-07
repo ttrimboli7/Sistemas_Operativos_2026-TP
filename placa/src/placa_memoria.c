@@ -9,12 +9,14 @@ typedef struct {
     bool referenciada;
     bool modificada;
     bool bloqueada;
+    bool en_offload;      // su slot reservado del Offload tiene una copia válida de la página
     uint64_t ultimo_acceso;
 } t_pagina_memoria;
 
 typedef struct {
     uint32_t pagina_inicial;
     uint32_t cantidad;
+    uint32_t tamanio;     // bytes pedidos en el ALLOC (para el log de Liberación)
 } t_reserva;
 
 typedef struct {
@@ -72,9 +74,17 @@ static int buscar_slot_libre(void) {
 }
 
 static bool pagina_desalojable(t_pagina_memoria *pagina) {
+    // Cada página tiene su lugar reservado en el Offload desde el ALLOC:
+    // alcanza con que no esté lockeada para poder ser víctima.
+    return pagina != NULL && !pagina->bloqueada;
+}
 
-    return pagina != NULL && !pagina->bloqueada &&
-           (!pagina->modificada || buscar_slot_libre() >= 0);
+static uint32_t contar_slots_libres(void) {
+    uint32_t libres = 0;
+    for (uint32_t i = 0; i < cantidad_slots; i++) {
+        if (!slots_ocupados[i]) libres++;
+    }
+    return libres;
 }
 
 static int seleccionar_victima_lru(void) {
@@ -144,31 +154,27 @@ static bool desalojar_marco(uint32_t indice) {
     t_pagina_memoria *pagina = buscar_pagina_marco(*marco);
     if (pagina == NULL) return false;
 
-    int slot = -1;
+    log_info_seguro(logger, "## Reemplazo - Marco: %u - JID Víctima: %u - Página Víctima: %u",
+                    indice, marco->jid, marco->pagina);
+
+    // Solo se escriben en el Offload las víctimas modificadas (en su slot reservado)
     if (pagina->modificada) {
-        slot = buscar_slot_libre();
-        if (slot < 0) {
-            log_error_seguro(logger, "Sin espacio de offload para JID %u página %u",
-                             marco->jid, marco->pagina);
-            return false;
-        }
-        if (!escribir_swap(slot, memoria_principal +
+        if (!escribir_swap(pagina->slot_swap, memoria_principal +
                                      (size_t)indice * config_placa->tam_pagina)) {
             log_error_seguro(logger, "Error al escribir offload para JID %u página %u",
                              marco->jid, marco->pagina);
             return false;
         }
-        slots_ocupados[slot] = true;
         usleep((useconds_t)config_placa->retardo_offload * 1000);
-        log_info_seguro(logger, "## JID: %u - Offload OUT - Página: %u - Slot: %d",
-                        marco->jid, marco->pagina, slot);
+        log_info_seguro(logger, "## JID: %u - Bajada al Offload - Página: %u",
+                        marco->jid, marco->pagina);
+        pagina->en_offload = true;
+        pagina->modificada = false;
     }
 
-    log_info_seguro(logger, "## JID: %u - Reemplazo OUT - Página: %u - Marco: %u",
-                    marco->jid, marco->pagina, indice);
     pagina->presente = false;
     pagina->marco = -1;
-    pagina->slot_swap = slot;
+    pagina->referenciada = false;
     marco->ocupado = false;
     return true;
 }
@@ -183,47 +189,34 @@ static int obtener_marco_libre(void) {
 }
 
 static bool traer_pagina(uint32_t jid, t_pagina_memoria *pagina) {
-    unsigned char *copia_swap = NULL;
-    int slot_original = pagina->slot_swap;
-    if (slot_original >= 0) {
-        copia_swap = malloc((size_t)config_placa->tam_pagina);
-        if (copia_swap == NULL || !leer_swap(slot_original, copia_swap)) {
-            free(copia_swap);
+    int marco = obtener_marco_libre();
+    if (marco < 0) {
+        log_error_seguro(logger, "JID: %u - No hay marcos libres ni víctimas sin lockear para la página %u",
+                         jid, pagina->numero);
+        return false;
+    }
+
+    unsigned char *destino = memoria_principal + (size_t)marco * config_placa->tam_pagina;
+    if (pagina->en_offload) {
+        // La página tiene contenido guardado en su slot del Offload
+        if (!leer_swap(pagina->slot_swap, destino)) {
             log_error_seguro(logger, "Error al leer offload para JID %u página %u",
                              jid, pagina->numero);
             return false;
         }
-        slots_ocupados[slot_original] = false;
-        pagina->slot_swap = -1;
         usleep((useconds_t)config_placa->retardo_offload * 1000);
-        log_info_seguro(logger, "## JID: %u - Offload IN - Página: %u - Slot: %d",
-                        jid, pagina->numero, slot_original);
-    }
-
-    int marco = obtener_marco_libre();
-    if (marco < 0) {
-        if (slot_original >= 0) {
-            slots_ocupados[slot_original] = true;
-            pagina->slot_swap = slot_original;
-        }
-        free(copia_swap);
-        return false;
-    }
-
-    if (copia_swap != NULL) {
-        memcpy(memoria_principal + (size_t)marco * config_placa->tam_pagina,
-               copia_swap, (size_t)config_placa->tam_pagina);
     } else {
-        memset(memoria_principal + (size_t)marco * config_placa->tam_pagina, 0,
-               (size_t)config_placa->tam_pagina);
+        // Nunca se bajó al Offload: arranca en ceros
+        memset(destino, 0, (size_t)config_placa->tam_pagina);
     }
-    free(copia_swap);
+
     pagina->presente = true;
     pagina->marco = marco;
     pagina->referenciada = true;
+    pagina->modificada = false;
     pagina->ultimo_acceso = ++reloj_accesos;
     marcos[marco] = (t_marco){.ocupado = true, .jid = jid, .pagina = pagina->numero};
-    log_info_seguro(logger, "## JID: %u - Swap IN - Página: %u - Marco: %d",
+    log_info_seguro(logger, "## JID: %u - Subida a Memoria - Página: %u - Marco: %d",
                     jid, pagina->numero, marco);
     return true;
 }
@@ -236,30 +229,42 @@ static void liberar_recursos_pagina(uint32_t jid, t_pagina_memoria *pagina) {
     }
     if (pagina->slot_swap >= 0) {
         slots_ocupados[pagina->slot_swap] = false;
-        log_info_seguro(logger, "## JID: %u - Offload liberado - Slot: %d",
-                        jid, pagina->slot_swap);
+        pagina->slot_swap = -1;
+        log_debug_seguro(logger, "## JID: %u - Offload liberado - Página: %u",
+                         jid, pagina->numero);
     }
 }
 
 static bool crear_paginas(t_tabla_paginas *tabla, uint32_t cantidad) {
+    // Se reserva en el Offload el lugar para respaldar todas las páginas asignadas
+    if (contar_slots_libres() < cantidad) {
+        log_error_seguro(logger, "## JID: %u - No hay espacio en el Offload para %u páginas",
+                         tabla->jid, cantidad);
+        return false;
+    }
+
     uint32_t creadas = 0;
     for (; creadas < cantidad; creadas++) {
         t_pagina_memoria *pagina = calloc(1, sizeof(t_pagina_memoria));
         if (pagina == NULL) break;
         pagina->numero = tabla->proxima_pagina + creadas;
         pagina->marco = -1;
-        pagina->slot_swap = -1;
+        pagina->slot_swap = buscar_slot_libre();
+        slots_ocupados[pagina->slot_swap] = true;
         pagina->bloqueada = false;
+        pagina->en_offload = false;
         list_add(tabla->paginas, pagina);
     }
     if (creadas < cantidad) {
         for (uint32_t i = 0; i < creadas; i++) {
-            free(list_remove(tabla->paginas, list_size(tabla->paginas) - 1));
+            t_pagina_memoria *pagina = list_remove(tabla->paginas, list_size(tabla->paginas) - 1);
+            slots_ocupados[pagina->slot_swap] = false;
+            free(pagina);
         }
         return false;
     }
-    log_info_seguro(logger, "## JID: %u - Páginas reservadas: %u - Desde la página: %u",
-                    tabla->jid, cantidad, tabla->proxima_pagina);
+    log_debug_seguro(logger, "## JID: %u - Páginas reservadas: %u - Desde la página: %u",
+                     tabla->jid, cantidad, tabla->proxima_pagina);
     tabla->proxima_pagina += cantidad;
     return true;
 }
@@ -420,9 +425,12 @@ bool memoria_reservar(uint32_t jid, uint32_t tamanio, uint32_t *direccion_logica
     }
     reserva->pagina_inicial = inicio;
     reserva->cantidad = cantidad;
+    reserva->tamanio = tamanio;
     list_add(tabla->reservas, reserva);
     *direccion_logica = inicio * tam_pagina;
     pthread_mutex_unlock(&mutex_memoria);
+    log_info_seguro(logger, "## JID: %u - Asignación - Dirección Lógica: %u - Tamaño: %u",
+                    jid, *direccion_logica, tamanio);
     return true;
 }
 
@@ -454,6 +462,7 @@ bool memoria_liberar(uint32_t jid, uint32_t direccion_logica) {
     }
 
     uint32_t cantidad = reserva->cantidad;
+    uint32_t tamanio = reserva->tamanio;
     for (uint32_t n = 0; n < cantidad; n++) {
         t_pagina_memoria *pagina = buscar_pagina(tabla, pagina_inicial + n);
         if (pagina == NULL) continue;
@@ -464,8 +473,8 @@ bool memoria_liberar(uint32_t jid, uint32_t direccion_logica) {
     list_remove(tabla->reservas, indice);
     free(reserva);
     pthread_mutex_unlock(&mutex_memoria);
-    log_info_seguro(logger, "## JID: %u - Reserva liberada - Desde la página: %u - Páginas: %u",
-                    jid, pagina_inicial, cantidad);
+    log_info_seguro(logger, "## JID: %u - Liberación - Dirección Lógica: %u - Tamaño: %u",
+                    jid, direccion_logica, tamanio);
     return true;
 }
 
@@ -613,6 +622,8 @@ static bool acceso_fisico(uint32_t jid, uint32_t direccion_fisica, void *buffer,
         return false;
     }
     unsigned char *posicion = memoria_principal + (size_t)direccion_fisica;
+    log_info_seguro(logger, "## JID: %u - %s - Dir. Física: %u - Tamaño: %u",
+                    jid, escritura ? "Escritura" : "Lectura", direccion_fisica, tamanio);
     if (escritura) {
         memcpy(posicion, buffer, tamanio);
         pagina->modificada = true;

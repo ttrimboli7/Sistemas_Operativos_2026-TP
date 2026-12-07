@@ -27,6 +27,7 @@ typedef struct {
   char *ruta_volumen;
   FILE *volumen;
   uint32_t retardo_acceso_bloque;
+  int sincronizar_aplicacion;
 } t_filesystem;
 
 int bloques_fat(void);
@@ -40,19 +41,29 @@ void iniciar_filesystem(t_storage_config *config);
 void formatear_volumen(char *ruta, t_storage_config *config);
 void leer_volumen(char *ruta, t_storage_config *config);
 int buscar_entrada_libre();
-int *buscar_bloques_libres(int data_size);
+int *capturar_cadena(int entrada, int *cant);
+int *buscar_bloques_libres(int data_size, int *liberados, int cant_liberados);
 void escribir_bloques(char *name, void *data, int data_size, int *bloques,
                       int cant_bloques);
 void actualizar_fat(int *bloques, int cant_bloques);
 void actualizar_directorio(int entrada, char *nombre, int tamanio,
                            int bloque_inicial);
+void liberar_bloques(int *bloques, int cant);
 void guardar_fat_a_disco();
 void guardar_directorio_a_disco();
+void sincronizar_volumen();
 int buscar_checkpoint(char *name);
-void liberar_bloques_checkpoint(int entrada);
 int guardar_checkpoint(char *name, void *data, int data_size);
 
 void *leer_checkpoint(char *name, int *data_size);
 int eliminar_checkpoint(char *name);
+
+// Callbacks de aplicación usados por la recuperación del journal.
+void aplicar_op_fat(int entrada, uint32_t valor);
+void aplicar_op_dir(int entrada, int estado, const char *nombre,
+                    uint32_t tamanio, uint32_t bloque_inicial);
+void aplicar_op_write(const char *nombre, int bloque, void *contenido,
+                      int bytes);
+void aplicar_op_flush(void);
 
 #endif

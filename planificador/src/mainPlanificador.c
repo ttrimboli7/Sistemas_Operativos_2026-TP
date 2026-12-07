@@ -33,7 +33,7 @@ int main(int argc, char *argv[]) {
 
   servicios_iniciar();
 
-  log_info(logger, "Planificador iniciado");
+  log_info_seguro(logger, "Planificador iniciado");
 
   conectar_placa();
   conectar_storage();
@@ -161,7 +161,7 @@ void crear_job_y_encolar(char* path_script) {
   list_add(cola_new, nuevo_job);
   pthread_mutex_unlock(&mutex_new);
 
-  log_info(logger, "## (%d) Se crea el Job - Estado: NEW", nuevo_job->jid);
+  log_info_seguro(logger, "## (%d) Se crea el Job - Estado: NEW", nuevo_job->jid);
   sem_post(&sem_jobs_en_new);
 
   pthread_mutex_unlock(&mutex_creacion);
@@ -185,11 +185,15 @@ void* planificador_largo_plazo(void* arg) {
     job->estado = READY;
     pthread_mutex_unlock(&mutex_ready);
 
-    log_info(logger, "## (%d) Pasa del estado NEW al estado READY", job->jid);
+    log_info_seguro(logger, "## (%d) Pasa del estado NEW al estado READY", job->jid);
     sem_post(&sem_jobs_en_ready);
   }
   return NULL;
 }
+
+// Identificador único de cada despacho (global, no por Core): un timer de quantum
+// viejo nunca puede confundir su despacho con uno nuevo
+static uint64_t contador_despachos = 0;
 
 t_core* obtener_core_libre() {
   t_core* core_libre = NULL;
@@ -264,9 +268,12 @@ void* planificador_corto_plazo(void* arg) {
     }
     core->libre = false;
     core->job_asignado = job;
-    uint64_t dispatch_id = ++core->dispatch_id;
+    uint64_t dispatch_id = ++contador_despachos;
+    core->dispatch_id = dispatch_id;
+    int socket_core = core->socket;
     pthread_mutex_unlock(&mutex_lista_cores);
 
+    pthread_mutex_lock(&job->mutex_job);
     int64_t ahora = temporal_gettime(job->reloj);
     job->tiempo_en_ready += ahora - job->ultima_marca;
     job->ultima_marca = ahora;
@@ -278,13 +285,14 @@ void* planificador_corto_plazo(void* arg) {
     job->estado = EXEC;
     pthread_mutex_unlock(&mutex_exec);
 
-    log_info(logger, "## (%d) Pasa del estado READY al estado EXEC", job->jid);
+    log_info_seguro(logger, "## (%d) Pasa del estado READY al estado EXEC", job->jid);
 
     t_paquete* p = crear_paquete(EJECUTAR_JOB);
     agregar_a_paquete(p, &job->jid, sizeof(uint32_t));
     agregar_a_paquete(p, &job->registros, sizeof(t_registros));
+    pthread_mutex_unlock(&job->mutex_job);
 
-    enviar_paquete(p, core->socket);
+    enviar_paquete(p, socket_core);
     eliminar_paquete(p);
 
     if (strcmp(config_planificador->algoritmo_planificacion, "RR") == 0) {
@@ -308,8 +316,13 @@ void* temporizador_quantum(void* arg) {
   usleep(config_planificador->rr_quantum * 1000);
 
   pthread_mutex_lock(&mutex_lista_cores);
-  // Solo se interrumpe si el Core sigue con el MISMO despacho que armó este timer
-  if (!core->libre && core->job_asignado != NULL && core->dispatch_id == dispatch_id) {
+  // Solo se interrumpe si el Core sigue conectado (en la lista: si se desconectó
+  // ya fue liberado) y con el MISMO despacho que armó este timer
+  bool conectado = false;
+  for (int i = 0; i < list_size(lista_cores); i++) {
+    if (list_get(lista_cores, i) == core) { conectado = true; break; }
+  }
+  if (conectado && !core->libre && core->job_asignado != NULL && core->dispatch_id == dispatch_id) {
     t_paquete* p = crear_paquete(INTERRUPCION_FIN_QUANTUM);
     enviar_paquete(p, core->socket);
     eliminar_paquete(p);

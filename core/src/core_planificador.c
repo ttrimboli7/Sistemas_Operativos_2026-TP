@@ -1,9 +1,17 @@
 #include "core_planificador.h"
 #include "jobInterpreter.h"
+#include <unistd.h>
 
 int conectar_y_handshake_planificador(void) {
-  int socket = crear_conexion(config_core->ip_planificador,
-                              config_core->puerto_planificador, logger);
+  // Se reintenta unos segundos por si el Planificador todavía está levantando
+  int socket = -1;
+  for (int intento = 1; intento <= 20 && socket < 0; intento++) {
+    socket = crear_conexion(config_core->ip_planificador, config_core->puerto_planificador, logger);
+    if (socket < 0) {
+      log_warning(logger, "No se pudo conectar con el Planificador (intento %d/20), reintentando...", intento);
+      sleep(1);
+    }
+  }
 
   if (socket < 0) {
     log_error(logger, "No se pudo conectar con el Planificador");

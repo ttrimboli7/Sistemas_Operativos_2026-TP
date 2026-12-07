@@ -1,8 +1,16 @@
 #include "core_placa.h"
+#include <unistd.h>
 
 int conectar_y_handshake_placa(void) {
-  int socket =
-      crear_conexion(config_core->ip_placa, config_core->puerto_placa, logger);
+  // Se reintenta unos segundos por si el Placa todavía está levantando
+  int socket = -1;
+  for (int intento = 1; intento <= 20 && socket < 0; intento++) {
+    socket = crear_conexion(config_core->ip_placa, config_core->puerto_placa, logger);
+    if (socket < 0) {
+      log_warning(logger, "No se pudo conectar con la Placa (intento %d/20), reintentando...", intento);
+      sleep(1);
+    }
+  }
 
   if (socket < 0) {
     log_error(logger, "No se pudo conectar con la Placa");

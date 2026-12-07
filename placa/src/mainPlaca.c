@@ -98,7 +98,7 @@ break;
   }
 
 default:
-log_warning(logger, "Operación desconocida: %d", p->operacion);
+log_warning_seguro(logger, "Operación desconocida: %d", p->operacion);
 break;
   }
 

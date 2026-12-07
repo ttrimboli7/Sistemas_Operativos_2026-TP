@@ -66,6 +66,15 @@ static void finalizar_job(t_job *job, const char *estado_origen, const char *mot
 
   liberar_asignaciones(job);
   temporal_destroy(job->reloj);
+
+  // Se liberan todas las estructuras del Job (ya nadie más lo referencia)
+  pthread_mutex_lock(&mutex_exit);
+  list_remove_element(cola_exit, job);
+  pthread_mutex_unlock(&mutex_exit);
+  pthread_mutex_destroy(&job->mutex_job);
+  free(job->path_script);
+  free(job);
+
   sem_post(&sem_grado_multiprogramacion);
 }
 
@@ -185,6 +194,14 @@ static t_pedido_servicio *leer_pedido_servicio(t_paquete *p, t_job *job, bool co
   return pedido;
 }
 
+// El Job asignado a un Core se lee con el mismo mutex con el que lo escribe el planificador de corto plazo
+static t_job *job_del_core(t_core *core) {
+  pthread_mutex_lock(&mutex_lista_cores);
+  t_job *job = core->job_asignado;
+  pthread_mutex_unlock(&mutex_lista_cores);
+  return job;
+}
+
 static void responder(t_core *core, t_operacion operacion) {
   t_paquete *resp = crear_paquete(operacion);
   enviar_paquete(resp, core->socket);
@@ -236,7 +253,9 @@ void *atender_core(void *arg) {
       log_info_seguro(logger, "Core-%u desconectado", core->id_core);
       manejar_desconexion_core(core);
       liberar_conexion(core->socket, logger);
-      // El t_core no se libera: un timer de quantum todavía podría referenciarlo
+      // Ya no está en lista_cores: un timer de quantum que lo tenga lo descarta
+      // (verifica que siga en la lista antes de usarlo), así que se puede liberar
+      free(core);
       return NULL;
     }
 
@@ -247,7 +266,7 @@ void *atender_core(void *arg) {
         char *motivo = (char *)extraer_dato(p, &size);
         t_registros *registros = (t_registros *)extraer_dato(p, &size);
 
-        t_job *job = core->job_asignado;
+        t_job *job = job_del_core(core);
 
         if (job == NULL) {
           log_warning_seguro(logger, "Contexto recibido del Core-%u sin Job asignado", core->id_core);
@@ -378,9 +397,11 @@ void *atender_core(void *arg) {
         uint32_t *jid_ptr = (uint32_t *)extraer_dato(p, &size);
         char *path = (char *)extraer_dato(p, &size);
 
-        t_job *solicitante = core->job_asignado;
+        t_job *solicitante = job_del_core(core);
         if (solicitante != NULL) {
+          pthread_mutex_lock(&solicitante->mutex_job);
           solicitante->cant_syscalls++;
+          pthread_mutex_unlock(&solicitante->mutex_job);
           log_info_seguro(logger, "## (%d) - Solicitó syscall: INIT_JOB", solicitante->jid);
         }
 
@@ -399,12 +420,14 @@ void *atender_core(void *arg) {
         // Syscall ALLOC (no bloqueante). Request: [jid][tamaño]. Respuesta: RESERVAR_MEMORIA_OK [dir_logica] o ERROR.
         uint32_t *jid_ptr = (uint32_t *)extraer_dato(p, &size);
         uint32_t *tam_ptr = (uint32_t *)extraer_dato(p, &size);
-        t_job *job = core->job_asignado;
+        t_job *job = job_del_core(core);
 
         if (job == NULL || tam_ptr == NULL) {
           responder(core, ERROR);
         } else {
+          pthread_mutex_lock(&job->mutex_job);
           job->cant_syscalls++;
+          pthread_mutex_unlock(&job->mutex_job);
           log_info_seguro(logger, "## (%d) - Solicitó syscall: ALLOC", job->jid);
 
           uint32_t dir_logica = 0;
@@ -440,12 +463,14 @@ void *atender_core(void *arg) {
         // Syscall FREE (no bloqueante). Request: [jid][dir_logica]. Respuesta: OK o ERROR (mismo criterio que ALLOC).
         uint32_t *jid_ptr = (uint32_t *)extraer_dato(p, &size);
         uint32_t *dir_ptr = (uint32_t *)extraer_dato(p, &size);
-        t_job *job = core->job_asignado;
+        t_job *job = job_del_core(core);
 
         if (job == NULL || dir_ptr == NULL) {
           responder(core, ERROR);
         } else {
+          pthread_mutex_lock(&job->mutex_job);
           job->cant_syscalls++;
+          pthread_mutex_unlock(&job->mutex_job);
           log_info_seguro(logger, "## (%d) - Solicitó syscall: FREE", job->jid);
 
           if (placa_liberar(job->jid, *dir_ptr)) {

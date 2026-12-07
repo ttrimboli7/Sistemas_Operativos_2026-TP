@@ -6,8 +6,15 @@ void *gestionar_consola(void *arg) {
     while (fgets(linea, sizeof(linea), stdin)) {
         linea[strcspn(linea, "\n")] = '\0';
 
+        // Primero se obtienen los datos (toma el mutex de memoria) y recién después
+        // el mutex de logs para imprimir: mismo orden de locks que el resto de la Placa
+        t_info info = obtener_info();
+        t_list *tls = strcmp(linea, "TLS") == 0 ? obtener_tls() : NULL;
+
+        // La salida del comando no se mezcla con los logs de los otros hilos
+        pthread_mutex_lock(&mutex_log);
+
         if (strcmp(linea, "INFO") == 0) {
-            t_info info = obtener_info();
             float memoria_ocupada;
             if (info.frames_totales == 0) {
                 memoria_ocupada = 0;
@@ -33,7 +40,6 @@ void *gestionar_consola(void *arg) {
             printf("Jobs activos: %u\n", info.jobs_activos);
         }
         else if(strcmp(linea, "TLS") == 0) {
-            t_list *tls = obtener_tls();
 
             printf("\n");
             printf("JID\tRESIDENTES\tTOTALES\n");
@@ -49,6 +55,8 @@ void *gestionar_consola(void *arg) {
         else {
             printf("Comando desconocido\n");
         }
+        fflush(stdout);
+        pthread_mutex_unlock(&mutex_log);
     }
     return NULL;   
 }

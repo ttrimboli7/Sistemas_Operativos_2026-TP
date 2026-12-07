@@ -1,10 +1,17 @@
 #include "planificador_storage.h"
 #include <string.h>
+#include <unistd.h>
 
 static pthread_mutex_t mutex_storage = PTHREAD_MUTEX_INITIALIZER;
 
 void conectar_storage(){
-    fd_storage = crear_conexion(config_planificador->ip_storage, config_planificador->puerto_storage, logger);
+    // Se reintenta unos segundos: así no importa si el Storage todavía está levantando
+    for(int intento = 1; intento <= 20; intento++){
+        fd_storage = crear_conexion(config_planificador->ip_storage, config_planificador->puerto_storage, logger);
+        if(fd_storage >= 0) break;
+        log_warning_seguro(logger, "No se pudo conectar con Storage (intento %d/20), reintentando...", intento);
+        sleep(1);
+    }
 
     if(fd_storage < 0){
         log_error_seguro(logger, "No se pudo conectar con Storage");

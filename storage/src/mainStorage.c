@@ -22,13 +22,13 @@ int main(int argc, char *argv[]) {
   free(puerto_str);
 
   if (fd_servidor == -1) {
-    log_error(logger, "Fallo al inicar el servidor. Saliendo...");
+    log_error_seguro(logger, "Fallo al inicar el servidor. Saliendo...");
     destruir_config(config);
     log_destroy(logger);
     exit(EXIT_FAILURE);
   }
 
-  log_info(logger, "Storage listo para recibir conexiones...");
+  log_info_seguro(logger, "Storage listo para recibir conexiones...");
 
   pthread_t th_consola;
   pthread_create(&th_consola, NULL, consola, NULL);

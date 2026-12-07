@@ -10,7 +10,6 @@
 void *atender_cliente_storage(void *arg) {
   t_hilo_args *args = (t_hilo_args *)arg;
   int fd = args->fd;
-  logger = args->logger;
   free(args);
 
   while (1) {
@@ -27,7 +26,7 @@ void *atender_cliente_storage(void *arg) {
       uint32_t size_dato;
       void *dato = extraer_dato(p, &size_dato);
       char *nombre = (char *)dato;
-      log_info(logger, "## Módulo: %s", nombre);
+      log_info_seguro(logger, "## Módulo: %s", nombre);
       free(dato);
 
       t_paquete *respuesta = crear_paquete(HANDSHAKE_OK);
@@ -38,32 +37,94 @@ void *atender_cliente_storage(void *arg) {
 
       break;
     }
+
+    // Request: [nombre][contenido] -> OK | ERROR
     case SAVE_CHECKPOINT: {
-      void *stream = p->buffer->stream;
-      int offset = 0;
+      uint32_t name_size;
+      void *name_raw = extraer_dato(p, &name_size);
+      uint32_t data_size;
+      void *data = extraer_dato(p, &data_size);
 
-      uint32_t name_length;
-      memcpy(&name_length, stream + offset, sizeof(uint32_t));
-      offset += sizeof(uint32_t);
-
-      char *name = malloc(name_length);
-      memcpy(name, stream + offset, name_length);
-      offset += name_length;
-
-      int data_size = p->buffer->size - offset;
-      void *data = stream + offset;
+      if (name_raw == NULL || data == NULL) {
+        if (name_raw)
+          free(name_raw);
+        if (data)
+          free(data);
+        t_paquete *respuesta = crear_paquete(ERROR);
+        enviar_paquete(respuesta, fd);
+        eliminar_paquete(respuesta);
+        break;
+      }
 
       pthread_mutex_lock(&mutex_fs);
-      int resultado = guardar_checkpoint(name, data, data_size);
+      int resultado = guardar_checkpoint((char *)name_raw, data, data_size);
       pthread_mutex_unlock(&mutex_fs);
 
       t_paquete *respuesta = crear_paquete(resultado == 0 ? OK : ERROR);
       enviar_paquete(respuesta, fd);
       eliminar_paquete(respuesta);
 
-      free(name);
+      free(name_raw);
+      free(data);
       break;
     }
+
+    // Request: [nombre] -> STORAGE_OK [contenido] | ERROR
+    case LOAD_CHECKPOINT: {
+      uint32_t name_size;
+      void *name_raw = extraer_dato(p, &name_size);
+
+      if (name_raw == NULL) {
+        t_paquete *respuesta = crear_paquete(ERROR);
+        enviar_paquete(respuesta, fd);
+        eliminar_paquete(respuesta);
+        break;
+      }
+
+      pthread_mutex_lock(&mutex_fs);
+      int data_size = 0;
+      void *data = leer_checkpoint((char *)name_raw, &data_size);
+      pthread_mutex_unlock(&mutex_fs);
+
+      t_paquete *respuesta;
+      if (data != NULL) {
+        respuesta = crear_paquete(STORAGE_OK);
+        agregar_a_paquete(respuesta, data, data_size);
+        free(data);
+      } else {
+        respuesta = crear_paquete(ERROR);
+      }
+      enviar_paquete(respuesta, fd);
+      eliminar_paquete(respuesta);
+
+      free(name_raw);
+      break;
+    }
+
+    // Request: [nombre] -> OK | ERROR
+    case DELETE_CHECKPOINT: {
+      uint32_t name_size;
+      void *name_raw = extraer_dato(p, &name_size);
+
+      if (name_raw == NULL) {
+        t_paquete *respuesta = crear_paquete(ERROR);
+        enviar_paquete(respuesta, fd);
+        eliminar_paquete(respuesta);
+        break;
+      }
+
+      pthread_mutex_lock(&mutex_fs);
+      int resultado = eliminar_checkpoint((char *)name_raw);
+      pthread_mutex_unlock(&mutex_fs);
+
+      t_paquete *respuesta = crear_paquete(resultado == 0 ? OK : ERROR);
+      enviar_paquete(respuesta, fd);
+      eliminar_paquete(respuesta);
+
+      free(name_raw);
+      break;
+    }
+
     default:
       break;
     }

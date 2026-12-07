@@ -136,7 +136,7 @@ int esperar_cliente(int fd_servidor, t_log *logger) {
     error_show("accept() falló");
     return -1;
   }
-  log_info(logger, "¡Se conectó un cliente!");
+  log_info_seguro(logger, "¡Se conectó un cliente!");
   return fd_cliente;
 }
 
@@ -177,7 +177,7 @@ int crear_conexion(const char *ip, const char *puerto, t_log *logger) {
     return -1;
   }
 
-  log_info(logger, "¡Conexión creada!");
+  log_info_seguro(logger, "¡Conexión creada!");
   freeaddrinfo(server_info);
   return fd_cliente;
 }
@@ -250,7 +250,9 @@ static void *recibir_buffer(uint32_t *size, int fd) {
 static int enviar_todos(int fd, const void *datos, int total) {
   int enviados = 0;
   while (enviados < total) {
-    int r = send(fd, (char *)datos + enviados, total - enviados, 0);
+    // MSG_NOSIGNAL: si el otro extremo se cayó (ej. un Core finalizado en medio
+    // de la prueba) send devuelve error en vez de matar al proceso con SIGPIPE
+    int r = send(fd, (char *)datos + enviados, total - enviados, MSG_NOSIGNAL);
     if (r <= 0) {
       return -1;
     }

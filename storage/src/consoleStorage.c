@@ -36,10 +36,10 @@ static void *hexa_a_bytes(char *hexa, int *cantidad) {
 }
 
 static void comando_info(void) {
-  log_info(logger, "Firma: %.11s", fs.superbloque->firma);
-  log_info(logger, "Tamaño de bloque: %d", fs.superbloque->tam_bloque);
-  log_info(logger, "Cantidad de bloques: %d", fs.superbloque->cant_bloques);
-  log_info(logger, "Bloques de directorio: %d",
+  log_info_seguro(logger, "Firma: %.11s", fs.superbloque->firma);
+  log_info_seguro(logger, "Tamaño de bloque: %d", fs.superbloque->tam_bloque);
+  log_info_seguro(logger, "Cantidad de bloques: %d", fs.superbloque->cant_bloques);
+  log_info_seguro(logger, "Bloques de directorio: %d",
            fs.superbloque->bloques_directorio);
 }
 
@@ -49,24 +49,24 @@ static void comando_ls(void) {
   int hay = 0;
   for (int i = 0; i < cant; i++) {
     if (fs.directorios[i].estado == 1) {
-      log_info(logger, "[%d] %s - Tamaño: %d - Bloque inicial: %d", i,
+      log_info_seguro(logger, "[%d] %s - Tamaño: %d - Bloque inicial: %d", i,
                fs.directorios[i].nombre, fs.directorios[i].tamanio,
                fs.directorios[i].bloque_inicial);
       hay++;
     }
   }
   if (!hay)
-    log_info(logger, "Directorio vacío");
+    log_info_seguro(logger, "Directorio vacío");
 }
 
 static void comando_cat(char **partes) {
   if (!partes[1] || !partes[2]) {
-    log_warning(logger, "Uso: CAT <nombre> <cantidad_bytes>");
+    log_warning_seguro(logger, "Uso: CAT <nombre> <cantidad_bytes>");
     return;
   }
   int pedidos = atoi(partes[2]);
   if (pedidos <= 0) {
-    log_warning(logger, "Cantidad de bytes inválida: %s", partes[2]);
+    log_warning_seguro(logger, "Cantidad de bytes inválida: %s", partes[2]);
     return;
   }
 
@@ -80,7 +80,7 @@ static void comando_cat(char **partes) {
   for (int i = 0; i < a_mostrar; i++) {
     string_append_with_format(&hexa, "%02X ", ((uint8_t *)data)[i]);
   }
-  log_info(logger, "## Contenido de %s (%d bytes): %s", partes[1], a_mostrar,
+  log_info_seguro(logger, "## Contenido de %s (%d bytes): %s", partes[1], a_mostrar,
            hexa);
 
   free(hexa);
@@ -89,13 +89,13 @@ static void comando_cat(char **partes) {
 
 static void comando_write(char **partes) {
   if (!partes[1] || !partes[2]) {
-    log_warning(logger, "Uso: WRITE <nombre> <hexa>");
+    log_warning_seguro(logger, "Uso: WRITE <nombre> <hexa>");
     return;
   }
   int cantidad = 0;
   void *data = hexa_a_bytes(partes[2], &cantidad);
   if (!data) {
-    log_warning(logger, "Hexa inválido (máx. 20 bytes, pares de 0-9A-F): %s",
+    log_warning_seguro(logger, "Hexa inválido (máx. 20 bytes, pares de 0-9A-F): %s",
                 partes[2]);
     return;
   }
@@ -106,7 +106,7 @@ static void comando_write(char **partes) {
 
 static void comando_rm(char **partes) {
   if (!partes[1]) {
-    log_warning(logger, "Uso: RM <nombre>");
+    log_warning_seguro(logger, "Uso: RM <nombre>");
     return;
   }
   eliminar_checkpoint(partes[1]);
@@ -115,6 +115,14 @@ static void comando_rm(char **partes) {
 void *consola(void *arg) {
   (void)arg;
   char *linea;
+
+  // readline no debe atrapar las señales: así Ctrl+C (SIGINT) o kill
+  // (SIGTERM) finalizan el Storage como cualquier otro módulo
+  rl_catch_signals = 0;
+  rl_catch_sigwinch = 0;
+  // El eco de lo que se tipea va por stderr (misma terminal): no comparte el
+  // buffer de stdout con los logs que escriben los otros hilos
+  rl_outstream = stderr;
 
   while ((linea = readline("storage> ")) != NULL) {
     string_trim(&linea);
@@ -155,7 +163,7 @@ void *consola(void *arg) {
         comando_rm(partes);
         break;
       default:
-        log_warning(logger, "Comando no reconocido: %s", partes[0]);
+        log_warning_seguro(logger, "Comando no reconocido: %s", partes[0]);
         break;
       }
       pthread_mutex_unlock(&mutex_fs);
