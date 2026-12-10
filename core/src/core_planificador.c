@@ -8,13 +8,13 @@ int conectar_y_handshake_planificador(void) {
   for (int intento = 1; intento <= 20 && socket < 0; intento++) {
     socket = crear_conexion(config_core->ip_planificador, config_core->puerto_planificador, logger);
     if (socket < 0) {
-      log_warning(logger, "No se pudo conectar con el Planificador (intento %d/20), reintentando...", intento);
+      log_debug(logger, "No se pudo conectar con el Planificador (intento %d/20), reintentando...", intento);
       sleep(1);
     }
   }
 
   if (socket < 0) {
-    log_error(logger, "No se pudo conectar con el Planificador");
+    log_debug(logger, "No se pudo conectar con el Planificador");
     return -1;
   }
 
@@ -26,7 +26,7 @@ int conectar_y_handshake_planificador(void) {
 
   t_paquete *respuesta = recibir_paquete(socket);
   if (!respuesta || respuesta->operacion != HANDSHAKE_OK) {
-    log_error(logger, "Handshake rechazado por el Planificador");
+    log_debug(logger, "Handshake rechazado por el Planificador");
     liberar_conexion(socket, logger);
     if (respuesta)
       eliminar_paquete(respuesta);
@@ -56,7 +56,7 @@ void *atender_planificador(void *arg) {
   while (1) {
     t_paquete *p = recibir_paquete(fd_planificador);
     if (!p) {
-      log_info_seguro(logger, "Planificador desconectado");
+      log_debug_seguro(logger, "Planificador desconectado");
 
       // Si el hilo de ejecución estaba esperando la respuesta de una syscall, se lo despierta con DESCONEXION
       pthread_mutex_lock(&mutex_estado);
@@ -76,7 +76,7 @@ void *atender_planificador(void *arg) {
         t_registros *registros = (t_registros *)extraer_dato(p, &size);
 
         if (jid_ptr == NULL || registros == NULL || size != sizeof(t_registros)) {
-          log_error_seguro(logger, "EJECUTAR_JOB inválido: se ignora");
+          log_debug_seguro(logger, "EJECUTAR_JOB inválido: se ignora");
           free(jid_ptr);
           free(registros);
           break;
@@ -129,7 +129,7 @@ void *atender_planificador(void *arg) {
         if (despertar) {
           sem_post(&sem_respuesta_planificador);
         } else {
-          log_warning_seguro(logger, "Respuesta %d del Planificador sin syscall pendiente: se ignora", p->operacion);
+          log_debug_seguro(logger, "Respuesta %d del Planificador sin syscall pendiente: se ignora", p->operacion);
         }
         break;
       }
@@ -142,7 +142,7 @@ void *atender_planificador(void *arg) {
       }
 
       default:
-        log_warning_seguro(logger, "Operación desconocida: %d", p->operacion);
+        log_debug_seguro(logger, "Operación desconocida: %d", p->operacion);
         break;
     }
 

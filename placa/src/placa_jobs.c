@@ -63,7 +63,7 @@ void inicializar_jobs(void) {
 
 t_job *crear_job(uint32_t jid, char *path) {
     if (path == NULL || path[0] == '\0') {
-        log_error_seguro(logger, "Ruta vacía al crear el Job %u", jid);
+        log_debug_seguro(logger, "Ruta vacía al crear el Job %u", jid);
         return NULL;
     }
 
@@ -74,21 +74,21 @@ t_job *crear_job(uint32_t jid, char *path) {
 
         if (lista_jobs == NULL) {
             pthread_mutex_unlock(&mutex_jobs);
-            log_error_seguro(logger, "No se pudo crear la lista de Jobs");
+            log_debug_seguro(logger, "No se pudo crear la lista de Jobs");
             return NULL;
         }
     }
 
     if (buscar_job(jid) != NULL) {
         pthread_mutex_unlock(&mutex_jobs);
-        log_warning_seguro(logger, "Ya existe el Job %u", jid);
+        log_debug_seguro(logger, "Ya existe el Job %u", jid);
         return NULL;
     }
 
     char *ruta = resolver_path(path);
     if (ruta == NULL) {
         pthread_mutex_unlock(&mutex_jobs);
-        log_error_seguro(logger, "No se pudo construir la ruta del Job %u", jid);
+        log_debug_seguro(logger, "No se pudo construir la ruta del Job %u", jid);
         return NULL;
     }
 
@@ -104,7 +104,7 @@ t_job *crear_job(uint32_t jid, char *path) {
     }
     if (archivo == NULL) {
         pthread_mutex_unlock(&mutex_jobs);
-        log_error_seguro(logger, "No se pudo abrir el archivo del Job %u: %s", jid, ruta);
+        log_debug_seguro(logger, "No se pudo abrir el archivo del Job %u: %s", jid, ruta);
         free(ruta);
         return NULL;
     }
@@ -112,7 +112,7 @@ t_job *crear_job(uint32_t jid, char *path) {
     t_job *job = malloc(sizeof(t_job));
     if (job == NULL) {
         pthread_mutex_unlock(&mutex_jobs);
-        log_error_seguro(logger, "No hay memoria para crear el Job %u", jid);
+        log_debug_seguro(logger, "No hay memoria para crear el Job %u", jid);
         fclose(archivo);
         free(ruta);
         return NULL;
@@ -146,7 +146,7 @@ t_job *crear_job(uint32_t jid, char *path) {
         free(job->archivo_instrucciones);
         free(job);
         pthread_mutex_unlock(&mutex_jobs);
-        log_error_seguro(logger, "No se pudo asignar memoria inicial al Job %u", jid);
+        log_debug_seguro(logger, "No se pudo asignar memoria inicial al Job %u", jid);
         return NULL;
     }
 
@@ -181,13 +181,13 @@ void finalizar_job(uint32_t jid) {
             free(job);
 
             pthread_mutex_unlock(&mutex_jobs);
-            log_info_seguro(logger, "Job %u finalizado", jid);
+            log_debug_seguro(logger, "Job %u finalizado", jid);
             return;
         }
     }
 
     pthread_mutex_unlock(&mutex_jobs);
-    log_warning_seguro(logger, "No existe el Job %u", jid);
+    log_debug_seguro(logger, "No existe el Job %u", jid);
 }
 
 char *obtener_instruccion(uint32_t jid, uint32_t pc) {

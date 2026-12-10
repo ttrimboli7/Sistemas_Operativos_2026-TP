@@ -18,17 +18,17 @@ return 1;
   }
 puerto_escucha_fd = iniciar_servidor(config_placa->puerto_escucha, logger);
 if (puerto_escucha_fd < 0) {
-log_error_seguro(logger, "No se pudo levantar el servidor");
+log_debug_seguro(logger, "No se pudo levantar el servidor");
 return 1;
   }
 
-log_info_seguro(logger, "Placa escuchando en puerto %s",
+log_debug_seguro(logger, "Placa escuchando en puerto %s",
 config_placa->puerto_escucha);
 
 while (1) {
 int cliente_fd = esperar_cliente(puerto_escucha_fd, logger);
 if (cliente_fd < 0) {
-log_error_seguro(logger, "Error al aceptar cliente");
+log_debug_seguro(logger, "Error al aceptar cliente");
 continue;
     }
 
@@ -98,7 +98,7 @@ break;
   }
 
 default:
-log_warning_seguro(logger, "Operación desconocida: %d", p->operacion);
+log_debug_seguro(logger, "Operación desconocida: %d", p->operacion);
 break;
   }
 

@@ -169,7 +169,7 @@ static bool traducir_o_devolver(t_mmu_ctx* mmu, t_resultado* res, uint32_t dir_l
 static void ejecutar_aritmetica(t_registros* reg, t_instruccion* in, t_resultado* res) {
   uint32_t* destino = obtener_puntero_registro(reg, in->tokens[1]);
   if (destino == NULL) {
-    log_error_seguro(logger, "Registro inválido: %s", in->tokens[1]);
+    log_debug_seguro(logger, "Registro inválido: %s", in->tokens[1]);
     devolver_con_error(res);
     return;
   }
@@ -217,7 +217,7 @@ static void ejecutar_entrenamiento(t_mmu_ctx* mmu, t_registros* reg, t_instrucci
   } else {
     acumulador = obtener_puntero_registro(reg, in->tokens[4]);
     if (acumulador == NULL) {
-      log_error_seguro(logger, "Registro acumulador inválido: %s", in->tokens[4]);
+      log_debug_seguro(logger, "Registro acumulador inválido: %s", in->tokens[4]);
       devolver_con_error(res);
       return;
     }
@@ -307,7 +307,7 @@ static void ejecutar_init_job(uint32_t jid, t_instruccion* in, t_resultado* res)
 
   int op; uint32_t dato;
   if (syscall_no_bloqueante(p, res, &op, &dato) && op != OK) {
-    log_error_seguro(logger, "## JID: %u - El Planificador rechazó INIT_JOB", jid);
+    log_debug_seguro(logger, "## JID: %u - El Planificador rechazó INIT_JOB", jid);
     devolver_con_error(res);
   }
 }
@@ -315,7 +315,7 @@ static void ejecutar_init_job(uint32_t jid, t_instruccion* in, t_resultado* res)
 static void ejecutar_alloc(uint32_t jid, t_registros* reg, t_instruccion* in, t_resultado* res) {
   uint32_t* destino = obtener_puntero_registro(reg, in->tokens[1]);
   if (destino == NULL) {
-    log_error_seguro(logger, "Registro inválido: %s", in->tokens[1]);
+    log_debug_seguro(logger, "Registro inválido: %s", in->tokens[1]);
     devolver_con_error(res);
     return;
   }
@@ -329,7 +329,7 @@ static void ejecutar_alloc(uint32_t jid, t_registros* reg, t_instruccion* in, t_
   if (!syscall_no_bloqueante(p, res, &op, &dir_logica)) return;
 
   if (op != RESERVAR_MEMORIA_OK) {
-    log_error_seguro(logger, "## JID: %u - ALLOC de %u bytes rechazado: se finaliza el Job", jid, tam);
+    log_debug_seguro(logger, "## JID: %u - ALLOC de %u bytes rechazado: se finaliza el Job", jid, tam);
     devolver_con_error(res);
     return;
   }
@@ -348,7 +348,7 @@ static void ejecutar_free(uint32_t jid, t_registros* reg, t_instruccion* in, t_r
   if (!syscall_no_bloqueante(p, res, &op, &dato)) return;
 
   if (op != OK) {
-    log_error_seguro(logger, "## JID: %u - FREE de la dirección %u rechazado: se finaliza el Job", jid, dir_logica);
+    log_debug_seguro(logger, "## JID: %u - FREE de la dirección %u rechazado: se finaliza el Job", jid, dir_logica);
     devolver_con_error(res);
   }
 }
@@ -428,7 +428,7 @@ static void ejecutar_instruccion(t_mmu_ctx* mmu, t_registros* reg, t_instruccion
       res->motivo = "EXIT";
       break;
     default:
-      log_error_seguro(logger, "## JID: %u - Instrucción inválida o incompleta: %s", jid,
+      log_debug_seguro(logger, "## JID: %u - Instrucción inválida o incompleta: %s", jid,
                        in->cant > 0 ? in->tokens[0] : "(vacía)");
       devolver_con_error(res);
       break;
@@ -510,7 +510,7 @@ void iniciar_ciclo_instruccion(uint32_t jid, t_registros reg) {
     eliminar_paquete(resp_fetch);
 
     if (linea == NULL) {
-      log_error_seguro(logger, "No se pudo obtener la instrucción (JID: %u - PC: %u): se finaliza el Job", jid, reg.PC);
+      log_debug_seguro(logger, "No se pudo obtener la instrucción (JID: %u - PC: %u): se finaliza el Job", jid, reg.PC);
       motivo = "EXIT";
       break;
     }

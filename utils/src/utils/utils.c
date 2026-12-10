@@ -136,7 +136,7 @@ int esperar_cliente(int fd_servidor, t_log *logger) {
     error_show("accept() falló");
     return -1;
   }
-  log_info_seguro(logger, "¡Se conectó un cliente!");
+  log_debug_seguro(logger, "¡Se conectó un cliente!");
   return fd_cliente;
 }
 
@@ -177,7 +177,7 @@ int crear_conexion(const char *ip, const char *puerto, t_log *logger) {
     return -1;
   }
 
-  log_info_seguro(logger, "¡Conexión creada!");
+  log_debug_seguro(logger, "¡Conexión creada!");
   freeaddrinfo(server_info);
   return fd_cliente;
 }

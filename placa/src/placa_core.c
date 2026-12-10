@@ -10,12 +10,12 @@ static void responder(int socket, t_operacion operacion) {
 void *gestionar_core(void *arg) {
     t_core *core = (t_core *)arg;
 
-    log_info_seguro(logger, "Hilo Core-%u iniciado", core->id_core);
+    log_debug_seguro(logger, "Hilo Core-%u iniciado", core->id_core);
 
     while (1) {
         t_paquete *p = recibir_paquete(core->socket_core);
         if (!p) {
-            log_info_seguro(logger, "Core-%u desconectado", core->id_core);
+            log_debug_seguro(logger, "Core-%u desconectado", core->id_core);
             liberar_conexion(core->socket_core, logger);
             free(core);
             return NULL;
@@ -25,7 +25,7 @@ void *gestionar_core(void *arg) {
         case OBTENER_INSTRUCCION: {
             uint32_t jid, pc;
             if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &pc)) {
-                log_error_seguro(logger, "Paquete OBTENER_INSTRUCCION inválido");
+                log_debug_seguro(logger, "Paquete OBTENER_INSTRUCCION inválido");
                 responder(core->socket_core, ERROR);
                 break;
             }
@@ -40,7 +40,7 @@ void *gestionar_core(void *arg) {
                 eliminar_paquete(respuesta);
                 free(instruccion);
             } else {
-                log_error_seguro(logger, "Error al obtener la instrucción para JID: %u - PC: %u", jid, pc);
+                log_debug_seguro(logger, "Error al obtener la instrucción para JID: %u - PC: %u", jid, pc);
                 responder(core->socket_core, ERROR);
             }
             break;
@@ -49,7 +49,7 @@ void *gestionar_core(void *arg) {
         case OBTENER_MARCO: {
             uint32_t jid, pagina;
             if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &pagina)) {
-                log_error_seguro(logger, "Paquete OBTENER_MARCO inválido");
+                log_debug_seguro(logger, "Paquete OBTENER_MARCO inválido");
                 responder(core->socket_core, ERROR);
                 break;
             }
@@ -84,7 +84,7 @@ void *gestionar_core(void *arg) {
 
         default:
 
-            log_warning_seguro(logger, "Operación desconocida de Core-%u: %d", core->id_core, p->operacion);
+            log_debug_seguro(logger, "Operación desconocida de Core-%u: %d", core->id_core, p->operacion);
             responder(core->socket_core, ERROR);
             break;
         }

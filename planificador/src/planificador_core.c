@@ -97,7 +97,7 @@ static void *atender_page_fault(void *arg) {
     log_debug_seguro(logger, "## (%d) - Página %u cargada por Page Fault", job->jid, pf->nro_pagina);
     desbloquear_job(job);
   } else {
-    log_error_seguro(logger, "## (%d) - La Placa no pudo cargar la página %u: se finaliza el Job", job->jid, pf->nro_pagina);
+    log_debug_seguro(logger, "## (%d) - La Placa no pudo cargar la página %u: se finaliza el Job", job->jid, pf->nro_pagina);
     finalizar_job_bloqueado(job, "ERROR_PAGE_FAULT");
   }
 
@@ -137,14 +137,14 @@ static void *atender_checkpoint(void *arg) {
   } else {
     // DELETE_CHECKPOINT: si no existe se informa, pero el Job NO se finaliza
     if (!storage_eliminar(ped->nombre_archivo)) {
-      log_warning_seguro(logger, "## (%u) - DELETE_CHECKPOINT: el Checkpoint %s no existe o no se pudo eliminar", job->jid, ped->nombre_archivo);
+      log_debug_seguro(logger, "## (%u) - DELETE_CHECKPOINT: el Checkpoint %s no existe o no se pudo eliminar", job->jid, ped->nombre_archivo);
     }
   }
 
   if (ok) {
     desbloquear_job(job);
   } else {
-    log_error_seguro(logger, "## (%u) - Falló %s sobre %s: se finaliza el Job", job->jid, a->motivo, ped->nombre_archivo);
+    log_debug_seguro(logger, "## (%u) - Falló %s sobre %s: se finaliza el Job", job->jid, a->motivo, ped->nombre_archivo);
     finalizar_job_bloqueado(job, "ERROR_CHECKPOINT");
   }
 
@@ -245,12 +245,12 @@ static void manejar_desconexion_core(t_core *core) {
 
 void *atender_core(void *arg) {
   t_core *core = (t_core *)arg;
-  log_info_seguro(logger, "Hilo Core-%u iniciado", core->id_core);
+  log_debug_seguro(logger, "Hilo Core-%u iniciado", core->id_core);
 
   while (1) {
     t_paquete *p = recibir_paquete(core->socket);
     if (!p) {
-      log_info_seguro(logger, "Core-%u desconectado", core->id_core);
+      log_debug_seguro(logger, "Core-%u desconectado", core->id_core);
       manejar_desconexion_core(core);
       liberar_conexion(core->socket, logger);
       // Ya no está en lista_cores: un timer de quantum que lo tenga lo descarta
@@ -269,7 +269,7 @@ void *atender_core(void *arg) {
         t_job *job = job_del_core(core);
 
         if (job == NULL) {
-          log_warning_seguro(logger, "Contexto recibido del Core-%u sin Job asignado", core->id_core);
+          log_debug_seguro(logger, "Contexto recibido del Core-%u sin Job asignado", core->id_core);
           free(jid_ptr);
           free(motivo);
           free(registros);
@@ -375,7 +375,7 @@ void *atender_core(void *arg) {
           // Motivo desconocido: se ignora y el Job vuelve a READY
           job->cant_syscalls++;
           log_info_seguro(logger, "## (%d) - Solicitó syscall: %s", job->jid, motivo);
-          log_warning_seguro(logger, "## (%d) - Syscall %s no implementada: se ignora", job->jid, motivo);
+          log_debug_seguro(logger, "## (%d) - Syscall %s no implementada: se ignora", job->jid, motivo);
           bloquear_job(job);
           desbloquear_job(job);
         }
@@ -448,7 +448,7 @@ void *atender_core(void *arg) {
             eliminar_paquete(resp);
           } else {
             // La Placa no tiene lugar en el Offload: el Job se finaliza cuando el Core lo devuelva con EXIT
-            log_error_seguro(logger, "## (%d) - La Placa no pudo asignar %u bytes: se finalizará el Job", job->jid, *tam_ptr);
+            log_debug_seguro(logger, "## (%d) - La Placa no pudo asignar %u bytes: se finalizará el Job", job->jid, *tam_ptr);
             job->motivo_fin = "OUT_OF_MEMORY";
             responder(core, ERROR);
           }
@@ -485,7 +485,7 @@ void *atender_core(void *arg) {
             }
             responder(core, OK);
           } else {
-            log_error_seguro(logger, "## (%d) - La Placa no pudo liberar la dirección %u: se finalizará el Job", job->jid, *dir_ptr);
+            log_debug_seguro(logger, "## (%d) - La Placa no pudo liberar la dirección %u: se finalizará el Job", job->jid, *dir_ptr);
             job->motivo_fin = "INVALID_FREE";
             responder(core, ERROR);
           }
@@ -497,7 +497,7 @@ void *atender_core(void *arg) {
       }
 
       default:
-        log_warning_seguro(logger, "Operación desconocida: %d", p->operacion);
+        log_debug_seguro(logger, "Operación desconocida: %d", p->operacion);
         break;
     }
     eliminar_paquete(p);

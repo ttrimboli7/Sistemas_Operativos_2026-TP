@@ -13,7 +13,7 @@ t_planificador *planificador = (t_planificador *)arg;
 while (1) {
 t_paquete *p = recibir_paquete(planificador->socket_planificador);
 if (!p) {
-log_info_seguro(logger, "Planificador desconectado");
+log_debug_seguro(logger, "Planificador desconectado");
 liberar_conexion(planificador->socket_planificador, logger);
 free(planificador);
 return NULL;
@@ -30,7 +30,7 @@ void *path_data = extraer_dato(p, &path_size);
 if (jid_data == NULL || jid_size != sizeof(uint32_t) ||
 path_data == NULL || path_size == 0 ||
             ((char *)path_data)[path_size - 1] != '\0') {
-log_error_seguro(logger, "Paquete CREAR_JOB inválido");
+log_debug_seguro(logger, "Paquete CREAR_JOB inválido");
 free(jid_data);
 free(path_data);
 responder(planificador->socket_planificador, ERROR);
@@ -53,7 +53,7 @@ uint32_t jid_size = 0;
 void *jid_data = extraer_dato(p, &jid_size);
 
 if (jid_data == NULL || jid_size != sizeof(uint32_t)) {
-log_error_seguro(logger, "Paquete FINALIZAR_JOB inválido");
+log_debug_seguro(logger, "Paquete FINALIZAR_JOB inválido");
 free(jid_data);
 responder(planificador->socket_planificador, ERROR);
 break;
@@ -71,7 +71,7 @@ break;
 case CARGAR_PAGINA: {
 uint32_t jid, pagina;
 if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &pagina)) {
-log_error_seguro(logger, "Paquete CARGAR_PAGINA inválido");
+log_debug_seguro(logger, "Paquete CARGAR_PAGINA inválido");
 responder(planificador->socket_planificador, ERROR);
 break;
         }
@@ -87,7 +87,7 @@ break;
 case RESERVAR_MEMORIA: {
 uint32_t jid, tamanio, direccion_logica = 0;
 if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &tamanio)) {
-log_error_seguro(logger, "Paquete RESERVAR_MEMORIA inválido");
+log_debug_seguro(logger, "Paquete RESERVAR_MEMORIA inválido");
 responder(planificador->socket_planificador, ERROR);
 break;
         }
@@ -105,7 +105,7 @@ break;
 case LIBERAR_MEMORIA: {
 uint32_t jid, direccion_logica;
 if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &direccion_logica)) {
-log_error_seguro(logger, "Paquete LIBERAR_MEMORIA inválido");
+log_debug_seguro(logger, "Paquete LIBERAR_MEMORIA inválido");
 responder(planificador->socket_planificador, ERROR);
 break;
         }
@@ -123,7 +123,7 @@ memoria_atender_escribir(planificador->socket_planificador, p);
 break;
 
 default:
-log_warning_seguro(logger, "Operación desconocida de Planificador: %d",
+log_debug_seguro(logger, "Operación desconocida de Planificador: %d",
 p->operacion);
 responder(planificador->socket_planificador, ERROR);
 break;

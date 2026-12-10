@@ -462,7 +462,7 @@ int guardar_checkpoint(char *name, void *data, int data_size) {
     entrada = buscar_entrada_libre();
   }
   if (entrada == -1) {
-    log_error_seguro(logger, "## ERROR - Directorio lleno al intentar guardar: %s",
+    log_info_seguro(logger, "## ERROR - Directorio lleno al intentar guardar: %s",
               name);
     return -1;
   }
@@ -477,7 +477,7 @@ int guardar_checkpoint(char *name, void *data, int data_size) {
       (data_size + fs.superbloque->tam_bloque - 1) / fs.superbloque->tam_bloque;
   int *nuevos = buscar_bloques_libres(data_size, viejos, cant_viejos);
   if (!nuevos) {
-    log_error_seguro(logger, "## ERROR - Falta de espacio en FAT al intentar guardar: %s",
+    log_info_seguro(logger, "## ERROR - Falta de espacio en FAT al intentar guardar: %s",
               name);
     free(viejos);
     return -1;
@@ -541,7 +541,7 @@ void *leer_checkpoint(char *name, int *data_size) {
 
   int entrada = buscar_checkpoint(name);
   if (entrada == -1) {
-    log_error_seguro(logger, "## ERROR - El checkpoint no existe: %s", name);
+    log_debug_seguro(logger, "## ERROR - El checkpoint no existe: %s", name);
     return NULL;
   }
 
@@ -591,7 +591,7 @@ int eliminar_checkpoint(char *name) {
 
   int entrada = buscar_checkpoint(name);
   if (entrada == -1) {
-    log_error_seguro(logger, "## ERROR - El checkpoint no existe: %s", name);
+    log_debug_seguro(logger, "## ERROR - El checkpoint no existe: %s", name);
     return -1;
   }
 

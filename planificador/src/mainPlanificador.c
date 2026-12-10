@@ -33,7 +33,7 @@ int main(int argc, char *argv[]) {
 
   servicios_iniciar();
 
-  log_info_seguro(logger, "Planificador iniciado");
+  log_debug_seguro(logger, "Planificador iniciado");
 
   conectar_placa();
   conectar_storage();
@@ -115,7 +115,7 @@ void *gestionar_conexiones(void *arg) {
       break;
     }
     default:
-      log_warning_seguro(logger, "Operación desconocida en Handshake: %d", p->operacion);
+      log_debug_seguro(logger, "Operación desconocida en Handshake: %d", p->operacion);
       break;
   }
   
@@ -153,7 +153,7 @@ void crear_job_y_encolar(char* path_script) {
   agregar_a_paquete(paquete_placa, &nuevo_job->jid, sizeof(uint32_t));
   agregar_a_paquete(paquete_placa, nuevo_job->path_script, strlen(nuevo_job->path_script) + 1);
   if (!placa_solicitar(paquete_placa)) {
-    log_error_seguro(logger, "La Placa no pudo crear el Job %u (%s)", nuevo_job->jid, nuevo_job->path_script);
+    log_debug_seguro(logger, "La Placa no pudo crear el Job %u (%s)", nuevo_job->jid, nuevo_job->path_script);
   }
   eliminar_paquete(paquete_placa);
 
@@ -351,7 +351,7 @@ static bool ejecutar_loader(t_pedido_servicio *pedido) {
 
   FILE *archivo = fopen(ruta, "rb");
   if (archivo == NULL) {
-    log_error_seguro(logger, "## (%u) - Loader: no se pudo abrir el archivo %s", pedido->job->jid, ruta);
+    log_debug_seguro(logger, "## (%u) - Loader: no se pudo abrir el archivo %s", pedido->job->jid, ruta);
     free(ruta);
     return false;
   }
@@ -360,7 +360,7 @@ static bool ejecutar_loader(t_pedido_servicio *pedido) {
   void *datos = calloc(pedido->tam_total > 0 ? pedido->tam_total : 1, 1);
   size_t leidos = fread(datos, 1, pedido->tam_total, archivo);
   if (leidos < pedido->tam_total) {
-    log_warning_seguro(logger, "## (%u) - Loader: %s tiene %zu bytes y se pidieron %u (se completa con ceros)",
+    log_debug_seguro(logger, "## (%u) - Loader: %s tiene %zu bytes y se pidieron %u (se completa con ceros)",
                        pedido->job->jid, ruta, leidos, pedido->tam_total);
   }
   fclose(archivo);
@@ -390,7 +390,7 @@ static bool ejecutar_labeler(t_pedido_servicio *pedido) {
   }
 
   if (recibidos < pedido->tam_total) {
-    log_warning_seguro(logger, "## (%u) - Labeler: solo se recibieron %u de %u caracteres", pedido->job->jid, recibidos, pedido->tam_total);
+    log_debug_seguro(logger, "## (%u) - Labeler: solo se recibieron %u de %u caracteres", pedido->job->jid, recibidos, pedido->tam_total);
   }
 
   bool ok = escribir_segmentos(pedido->job->jid, pedido->segmentos, pedido->cant_segmentos, datos);
@@ -420,7 +420,7 @@ static bool ejecutar_logger(t_pedido_servicio *pedido) {
     fclose(reporte);
     ok = true;
   } else {
-    log_error_seguro(logger, "## (%u) - Logger: no se pudo abrir %s", pedido->job->jid, config_planificador->path_reportes);
+    log_debug_seguro(logger, "## (%u) - Logger: no se pudo abrir %s", pedido->job->jid, config_planificador->path_reportes);
   }
 
   free(hex);
@@ -458,7 +458,7 @@ static void *atender_servicio(void *arg) {
       log_info_seguro(logger, "## (%u) finalizó %s y pasa a READY", job->jid, servicio->nombre);
       desbloquear_job(job);
     } else {
-      log_error_seguro(logger, "## (%u) falló %s: se finaliza el Job", job->jid, servicio->nombre);
+      log_debug_seguro(logger, "## (%u) falló %s: se finaliza el Job", job->jid, servicio->nombre);
       finalizar_job_bloqueado(job, "ERROR_SERVICIO");
     }
 

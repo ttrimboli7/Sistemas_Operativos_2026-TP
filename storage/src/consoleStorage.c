@@ -1,5 +1,18 @@
 #include "consoleStorage.h"
 
+// Respuesta de un comando de consola: se muestra por pantalla (no es un log).
+// Con el mutex de los logs, para que no se mezcle con lo que imprimen los otros hilos.
+static void mostrar(const char *formato, ...) {
+  pthread_mutex_lock(&mutex_log);
+  va_list args;
+  va_start(args, formato);
+  vprintf(formato, args);
+  va_end(args);
+  printf("\n");
+  fflush(stdout);
+  pthread_mutex_unlock(&mutex_log);
+}
+
 static t_comando comando_desde_string(char *s) {
   if (string_equals_ignore_case(s, "INFO"))
     return CMD_INFO;
@@ -36,10 +49,10 @@ static void *hexa_a_bytes(char *hexa, int *cantidad) {
 }
 
 static void comando_info(void) {
-  log_info_seguro(logger, "Firma: %.11s", fs.superbloque->firma);
-  log_info_seguro(logger, "Tamaño de bloque: %d", fs.superbloque->tam_bloque);
-  log_info_seguro(logger, "Cantidad de bloques: %d", fs.superbloque->cant_bloques);
-  log_info_seguro(logger, "Bloques de directorio: %d",
+  mostrar("Firma: %.11s", fs.superbloque->firma);
+  mostrar("Tamaño de bloque: %d", fs.superbloque->tam_bloque);
+  mostrar("Cantidad de bloques: %d", fs.superbloque->cant_bloques);
+  mostrar("Bloques de directorio: %d",
            fs.superbloque->bloques_directorio);
 }
 
@@ -49,38 +62,40 @@ static void comando_ls(void) {
   int hay = 0;
   for (int i = 0; i < cant; i++) {
     if (fs.directorios[i].estado == 1) {
-      log_info_seguro(logger, "[%d] %s - Tamaño: %d - Bloque inicial: %d", i,
+      mostrar("[%d] %s - Tamaño: %d - Bloque inicial: %d", i,
                fs.directorios[i].nombre, fs.directorios[i].tamanio,
                fs.directorios[i].bloque_inicial);
       hay++;
     }
   }
   if (!hay)
-    log_info_seguro(logger, "Directorio vacío");
+    mostrar("Directorio vacío");
 }
 
 static void comando_cat(char **partes) {
   if (!partes[1] || !partes[2]) {
-    log_warning_seguro(logger, "Uso: CAT <nombre> <cantidad_bytes>");
+    mostrar("Uso: CAT <nombre> <cantidad_bytes>");
     return;
   }
   int pedidos = atoi(partes[2]);
   if (pedidos <= 0) {
-    log_warning_seguro(logger, "Cantidad de bytes inválida: %s", partes[2]);
+    mostrar("Cantidad de bytes inválida: %s", partes[2]);
     return;
   }
 
   int tamanio = 0;
   void *data = leer_checkpoint(partes[1], &tamanio);
-  if (!data)
+  if (!data) {
+    mostrar("No existe el checkpoint %s", partes[1]);
     return;
+  }
 
   int a_mostrar = pedidos < tamanio ? pedidos : tamanio;
   char *hexa = string_new();
   for (int i = 0; i < a_mostrar; i++) {
     string_append_with_format(&hexa, "%02X ", ((uint8_t *)data)[i]);
   }
-  log_info_seguro(logger, "## Contenido de %s (%d bytes): %s", partes[1], a_mostrar,
+  mostrar("## Contenido de %s (%d bytes): %s", partes[1], a_mostrar,
            hexa);
 
   free(hexa);
@@ -89,13 +104,13 @@ static void comando_cat(char **partes) {
 
 static void comando_write(char **partes) {
   if (!partes[1] || !partes[2]) {
-    log_warning_seguro(logger, "Uso: WRITE <nombre> <hexa>");
+    mostrar("Uso: WRITE <nombre> <hexa>");
     return;
   }
   int cantidad = 0;
   void *data = hexa_a_bytes(partes[2], &cantidad);
   if (!data) {
-    log_warning_seguro(logger, "Hexa inválido (máx. 20 bytes, pares de 0-9A-F): %s",
+    mostrar("Hexa inválido (máx. 20 bytes, pares de 0-9A-F): %s",
                 partes[2]);
     return;
   }
@@ -106,7 +121,7 @@ static void comando_write(char **partes) {
 
 static void comando_rm(char **partes) {
   if (!partes[1]) {
-    log_warning_seguro(logger, "Uso: RM <nombre>");
+    mostrar("Uso: RM <nombre>");
     return;
   }
   eliminar_checkpoint(partes[1]);
@@ -163,7 +178,7 @@ void *consola(void *arg) {
         comando_rm(partes);
         break;
       default:
-        log_warning_seguro(logger, "Comando no reconocido: %s", partes[0]);
+        mostrar("Comando no reconocido: %s", partes[0]);
         break;
       }
       pthread_mutex_unlock(&mutex_fs);

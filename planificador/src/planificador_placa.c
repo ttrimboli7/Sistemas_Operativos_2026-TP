@@ -7,12 +7,12 @@ void conectar_placa(){
     for(int intento = 1; intento <= 20; intento++){
         fd_placa = crear_conexion(config_planificador->ip_placa, config_planificador->puerto_placa, logger);
         if(fd_placa >= 0) break;
-        log_warning_seguro(logger, "No se pudo conectar con Placa (intento %d/20), reintentando...", intento);
+        log_debug_seguro(logger, "No se pudo conectar con Placa (intento %d/20), reintentando...", intento);
         sleep(1);
     }
 
     if(fd_placa < 0){
-        log_error_seguro(logger, "No se pudo conectar con Placa");
+        log_debug_seguro(logger, "No se pudo conectar con Placa");
         exit(EXIT_FAILURE);
     }
 
@@ -23,13 +23,13 @@ void conectar_placa(){
 
     t_paquete *resp = recibir_paquete(fd_placa);
     if(!resp || resp->operacion != HANDSHAKE_OK){
-        log_error_seguro(logger, "Handshake rechazado por la Placa");
+        log_debug_seguro(logger, "Handshake rechazado por la Placa");
         if(resp) eliminar_paquete(resp);
         exit(EXIT_FAILURE);
     }
     eliminar_paquete(resp);
 
-    log_info_seguro(logger, "Conectado a Placa");
+    log_debug_seguro(logger, "Conectado a Placa");
 }
 
 t_paquete *placa_pedir(t_paquete *paquete){

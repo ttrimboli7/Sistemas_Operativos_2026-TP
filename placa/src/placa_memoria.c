@@ -161,7 +161,7 @@ static bool desalojar_marco(uint32_t indice) {
     if (pagina->modificada) {
         if (!escribir_swap(pagina->slot_swap, memoria_principal +
                                      (size_t)indice * config_placa->tam_pagina)) {
-            log_error_seguro(logger, "Error al escribir offload para JID %u página %u",
+            log_debug_seguro(logger, "Error al escribir offload para JID %u página %u",
                              marco->jid, marco->pagina);
             return false;
         }
@@ -191,7 +191,7 @@ static int obtener_marco_libre(void) {
 static bool traer_pagina(uint32_t jid, t_pagina_memoria *pagina) {
     int marco = obtener_marco_libre();
     if (marco < 0) {
-        log_error_seguro(logger, "JID: %u - No hay marcos libres ni víctimas sin lockear para la página %u",
+        log_debug_seguro(logger, "JID: %u - No hay marcos libres ni víctimas sin lockear para la página %u",
                          jid, pagina->numero);
         return false;
     }
@@ -200,7 +200,7 @@ static bool traer_pagina(uint32_t jid, t_pagina_memoria *pagina) {
     if (pagina->en_offload) {
         // La página tiene contenido guardado en su slot del Offload
         if (!leer_swap(pagina->slot_swap, destino)) {
-            log_error_seguro(logger, "Error al leer offload para JID %u página %u",
+            log_debug_seguro(logger, "Error al leer offload para JID %u página %u",
                              jid, pagina->numero);
             return false;
         }
@@ -238,7 +238,7 @@ static void liberar_recursos_pagina(uint32_t jid, t_pagina_memoria *pagina) {
 static bool crear_paginas(t_tabla_paginas *tabla, uint32_t cantidad) {
     // Se reserva en el Offload el lugar para respaldar todas las páginas asignadas
     if (contar_slots_libres() < cantidad) {
-        log_error_seguro(logger, "## JID: %u - No hay espacio en el Offload para %u páginas",
+        log_debug_seguro(logger, "## JID: %u - No hay espacio en el Offload para %u páginas",
                          tabla->jid, cantidad);
         return false;
     }
@@ -278,7 +278,7 @@ bool inicializar_memoria(void) {
         config_placa->retardo_memoria < 0 || config_placa->retardo_offload < 0 ||
         config_placa->path_offload == NULL) {
         pthread_mutex_unlock(&mutex_memoria);
-        log_error_seguro(logger, "Configuración de memoria u offload inválida");
+        log_debug_seguro(logger, "Configuración de memoria u offload inválida");
         return false;
     }
 
@@ -304,13 +304,13 @@ bool inicializar_memoria(void) {
         cantidad_marcos = 0;
         cantidad_slots = 0;
         pthread_mutex_unlock(&mutex_memoria);
-        log_error_seguro(logger, "No se pudo inicializar memoria u offload");
+        log_debug_seguro(logger, "No se pudo inicializar memoria u offload");
         return false;
     }
 
     memoria_inicializada = true;
     pthread_mutex_unlock(&mutex_memoria);
-    log_info_seguro(logger, "Memoria inicializada: %d bytes, %u marcos, %u slots de offload",
+    log_debug_seguro(logger, "Memoria inicializada: %d bytes, %u marcos, %u slots de offload",
                     config_placa->tam_memoria, cantidad_marcos, cantidad_slots);
     return true;
 }
@@ -386,7 +386,7 @@ void memoria_finalizar_job(uint32_t jid) {
     list_remove_element(tablas_paginas, tabla);
     free(tabla);
     pthread_mutex_unlock(&mutex_memoria);
-    log_info_seguro(logger, "## JID: %u - Memoria liberada", jid);
+    log_debug_seguro(logger, "## JID: %u - Memoria liberada", jid);
 }
 
 bool memoria_reservar_paginas(uint32_t jid, uint32_t cantidad) {
@@ -665,14 +665,14 @@ void memoria_atender_leer(int socket, t_paquete *p) {
     uint32_t jid = 0, direccion = 0, tamanio = 0;
     if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &direccion) ||
         !extraer_uint32(p, &tamanio)) {
-        log_error_seguro(logger, "Paquete LEER_MEMORIA inválido");
+        log_debug_seguro(logger, "Paquete LEER_MEMORIA inválido");
         responder_memoria(socket, ERROR);
         return;
     }
     unsigned char *buffer = malloc(tamanio > 0 ? tamanio : 1);
     if (buffer == NULL || !memoria_leer_fisica(jid, direccion, buffer, tamanio)) {
         free(buffer);
-        log_error_seguro(logger, "JID: %u - No se pudo leer %u bytes en la dirección física %u",
+        log_debug_seguro(logger, "JID: %u - No se pudo leer %u bytes en la dirección física %u",
                          jid, tamanio, direccion);
         responder_memoria(socket, ERROR);
         return;
@@ -688,7 +688,7 @@ void memoria_atender_escribir(int socket, t_paquete *p) {
     uint32_t jid = 0, direccion = 0, tamanio = 0, size_datos = 0;
     if (!extraer_uint32(p, &jid) || !extraer_uint32(p, &direccion) ||
         !extraer_uint32(p, &tamanio)) {
-        log_error_seguro(logger, "Paquete ESCRIBIR_MEMORIA inválido");
+        log_debug_seguro(logger, "Paquete ESCRIBIR_MEMORIA inválido");
         responder_memoria(socket, ERROR);
         return;
     }
@@ -696,7 +696,7 @@ void memoria_atender_escribir(int socket, t_paquete *p) {
     if (datos == NULL || size_datos != tamanio ||
         !memoria_escribir_fisica(jid, direccion, datos, tamanio)) {
         free(datos);
-        log_error_seguro(logger, "JID: %u - No se pudo escribir %u bytes en la dirección física %u",
+        log_debug_seguro(logger, "JID: %u - No se pudo escribir %u bytes en la dirección física %u",
                          jid, tamanio, direccion);
         responder_memoria(socket, ERROR);
         return;
@@ -708,12 +708,12 @@ void memoria_atender_escribir(int socket, t_paquete *p) {
 void memoria_atender_desbloquear(int socket, t_paquete *p) {
     uint32_t jid = 0;
     if (!extraer_uint32(p, &jid)) {
-        log_error_seguro(logger, "Paquete DESBLOQUEAR_PAGINAS inválido");
+        log_debug_seguro(logger, "Paquete DESBLOQUEAR_PAGINAS inválido");
         responder_memoria(socket, ERROR);
         return;
     }
     if (!memoria_desbloquear_paginas(jid)) {
-        log_warning_seguro(logger, "DESBLOQUEAR_PAGINAS: no existe el Job %u", jid);
+        log_debug_seguro(logger, "DESBLOQUEAR_PAGINAS: no existe el Job %u", jid);
         responder_memoria(socket, ERROR);
         return;
     }

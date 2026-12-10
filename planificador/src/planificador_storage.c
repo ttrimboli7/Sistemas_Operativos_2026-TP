@@ -9,12 +9,12 @@ void conectar_storage(){
     for(int intento = 1; intento <= 20; intento++){
         fd_storage = crear_conexion(config_planificador->ip_storage, config_planificador->puerto_storage, logger);
         if(fd_storage >= 0) break;
-        log_warning_seguro(logger, "No se pudo conectar con Storage (intento %d/20), reintentando...", intento);
+        log_debug_seguro(logger, "No se pudo conectar con Storage (intento %d/20), reintentando...", intento);
         sleep(1);
     }
 
     if(fd_storage < 0){
-        log_error_seguro(logger, "No se pudo conectar con Storage");
+        log_debug_seguro(logger, "No se pudo conectar con Storage");
         exit(EXIT_FAILURE);
     }
 
@@ -25,13 +25,13 @@ void conectar_storage(){
 
     t_paquete *resp = recibir_paquete(fd_storage);
     if(!resp || resp->operacion != HANDSHAKE_OK){
-        log_error_seguro(logger, "Handshake rechazado por el Storage");
+        log_debug_seguro(logger, "Handshake rechazado por el Storage");
         if(resp) eliminar_paquete(resp);
         exit(EXIT_FAILURE);
     }
     eliminar_paquete(resp);
 
-    log_info_seguro(logger, "Conectado a Storage");
+    log_debug_seguro(logger, "Conectado a Storage");
 }
 
 // Envía un pedido al Storage y espera su respuesta. NULL si falló la comunicación.

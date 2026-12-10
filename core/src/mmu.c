@@ -29,7 +29,7 @@ static t_mmu_res obtener_marco(t_mmu_ctx *ctx, uint32_t pagina, uint32_t *marco)
   }
 
   if (resp->operacion != OBTENER_MARCO_OK) {
-    log_error_seguro(logger, "## JID: %u - La Placa rechazó OBTENER_MARCO de la página %u (op %d)",
+    log_debug_seguro(logger, "## JID: %u - La Placa rechazó OBTENER_MARCO de la página %u (op %d)",
                      ctx->jid, pagina, resp->operacion);
     eliminar_paquete(resp);
     return MMU_ERROR;
@@ -40,7 +40,7 @@ static t_mmu_res obtener_marco(t_mmu_ctx *ctx, uint32_t pagina, uint32_t *marco)
   eliminar_paquete(resp);
   if (marco_ptr == NULL || size != sizeof(uint32_t)) {
     free(marco_ptr);
-    log_error_seguro(logger, "## JID: %u - OBTENER_MARCO_OK sin número de marco", ctx->jid);
+    log_debug_seguro(logger, "## JID: %u - OBTENER_MARCO_OK sin número de marco", ctx->jid);
     return MMU_ERROR;
   }
   *marco = *marco_ptr;
@@ -66,7 +66,7 @@ t_mmu_res mmu_traducir_rango(t_mmu_ctx *ctx, uint32_t dir_logica, uint32_t tam,
 
   uint32_t tam_pag = config_core->tam_pagina;
   if (tam_pag == 0 || (uint64_t)dir_logica + tam > UINT32_MAX) {
-    log_error_seguro(logger, "## JID: %u - Rango lógico inválido: dir %u tam %u", ctx->jid, dir_logica, tam);
+    log_debug_seguro(logger, "## JID: %u - Rango lógico inválido: dir %u tam %u", ctx->jid, dir_logica, tam);
     return MMU_ERROR;
   }
 
@@ -145,7 +145,7 @@ bool mem_leer(uint32_t jid, const t_segmento *segs, uint32_t cant, void *destino
     eliminar_paquete(resp);
 
     if (!ok) {
-      log_error_seguro(logger, "## JID: %u - Error al leer %u bytes de la dirección física %u",
+      log_debug_seguro(logger, "## JID: %u - Error al leer %u bytes de la dirección física %u",
                        jid, segs[i].tam, segs[i].dir_fisica);
       return false;
     }
@@ -172,7 +172,7 @@ bool mem_escribir(uint32_t jid, const t_segmento *segs, uint32_t cant, const voi
     eliminar_paquete(resp);
 
     if (!ok) {
-      log_error_seguro(logger, "## JID: %u - Error al escribir %u bytes en la dirección física %u",
+      log_debug_seguro(logger, "## JID: %u - Error al escribir %u bytes en la dirección física %u",
                        jid, segs[i].tam, segs[i].dir_fisica);
       return false;
     }

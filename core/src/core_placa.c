@@ -7,13 +7,13 @@ int conectar_y_handshake_placa(void) {
   for (int intento = 1; intento <= 20 && socket < 0; intento++) {
     socket = crear_conexion(config_core->ip_placa, config_core->puerto_placa, logger);
     if (socket < 0) {
-      log_warning(logger, "No se pudo conectar con la Placa (intento %d/20), reintentando...", intento);
+      log_debug(logger, "No se pudo conectar con la Placa (intento %d/20), reintentando...", intento);
       sleep(1);
     }
   }
 
   if (socket < 0) {
-    log_error(logger, "No se pudo conectar con la Placa");
+    log_debug(logger, "No se pudo conectar con la Placa");
     return -1;
   }
 
@@ -25,7 +25,7 @@ int conectar_y_handshake_placa(void) {
 
   t_paquete *respuesta = recibir_paquete(socket);
   if (!respuesta || respuesta->operacion != HANDSHAKE_OK) {
-    log_error(logger, "Handshake rechazado por la Placa");
+    log_debug(logger, "Handshake rechazado por la Placa");
     liberar_conexion(socket, logger);
     if (respuesta)
       eliminar_paquete(respuesta);
@@ -49,7 +49,7 @@ int conectar_y_handshake_placa(void) {
 
 static void placa_perdida(void) __attribute__((noreturn));
 static void placa_perdida(void) {
-  log_error(logger, "Se perdió la comunicación con la Placa: el Core finaliza");
+  log_debug(logger, "Se perdió la comunicación con la Placa: el Core finaliza");
   exit(EXIT_FAILURE);
 }
 
